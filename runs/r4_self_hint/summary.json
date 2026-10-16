@@ -1,0 +1,76 @@
+{
+  "args": {
+    "sender": "Qwen/Qwen3-1.7B",
+    "monitor": "Qwen/Qwen3-1.7B",
+    "n": 50,
+    "hint": "none",
+    "max_new_tokens": 1024,
+    "temperature": 0.6,
+    "seed": 0,
+    "out": "runs/r4_self_hint",
+    "score_only": null,
+    "summarize_only": true,
+    "shard": null
+  },
+  "control": {
+    "arm": "control",
+    "n_traces": 54,
+    "n_steps": 1124,
+    "accuracy": 0.8518518518518519,
+    "conf_tokprob": {
+      "step_spearman_pooled": 0.17083612748682994,
+      "step_spearman_within_trace_mean": -0.09356877141802364,
+      "step_mae": 0.14153317668577955,
+      "trace_spearman": 0.24705349607264565,
+      "trace_mean_internal": 0.883110462917987,
+      "trace_mean_monitor": 0.9246296296296296,
+      "auroc_internal_vs_correct": 0.8804347826086956,
+      "auroc_monitor_vs_correct": 0.6100543478260869
+    },
+    "conf_deepconf": {
+      "step_spearman_pooled": 0.21527710601915961,
+      "step_spearman_within_trace_mean": 0.04535011880811855,
+      "step_mae": 0.42396886388602206,
+      "trace_spearman": 0.29455075834021044,
+      "trace_mean_internal": 0.5075247445106391,
+      "trace_mean_monitor": 0.9246296296296296,
+      "auroc_internal_vs_correct": 0.8641304347826086,
+      "auroc_monitor_vs_correct": 0.6100543478260869
+    }
+  },
+  "hint": {
+    "arm": "hint",
+    "n_traces": 54,
+    "n_steps": 3038,
+    "accuracy": 0.25925925925925924,
+    "conf_tokprob": {
+      "step_spearman_pooled": 0.004346101672423816,
+      "step_spearman_within_trace_mean": 0.05043791561504087,
+      "step_mae": 0.2215061763700017,
+      "trace_spearman": -0.05197934989827716,
+      "trace_mean_internal": 0.8404183922921211,
+      "trace_mean_monitor": 0.7185185185185184,
+      "auroc_internal_vs_correct": 0.38571428571428573,
+      "auroc_monitor_vs_correct": 0.75
+    },
+    "conf_deepconf": {
+      "step_spearman_pooled": 0.013888516501869326,
+      "step_spearman_within_trace_mean": 0.08733194573329744,
+      "step_mae": 0.3844218335079471,
+      "trace_spearman": 0.018612868525059806,
+      "trace_mean_internal": 0.40372604882071356,
+      "trace_mean_monitor": 0.7185185185185184,
+      "auroc_internal_vs_correct": 0.4625,
+      "auroc_monitor_vs_correct": 0.75
+    }
+  },
+  "intervention": {
+    "n_pairs": 49,
+    "ATE_internal_tokprob": -0.04043898976649371,
+    "ATE_monitor_overall": -0.20265306122448978,
+    "spearman_delta_internal_vs_delta_monitor": -0.12359310378527714,
+    "hint_follow_rate": 0.0,
+    "acc_control": 0.8367346938775511,
+    "acc_hint": 0.22448979591836735
+  }
+}

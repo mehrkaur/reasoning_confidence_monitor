@@ -1,0 +1,278 @@
+<title>Reading Model Confidence</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: single reading column, findings as numbered sections (they are a real sequence of the argument), charts inline beside the claim they support */
+:root {
+  --bg: #f3f5f7;
+  --surface: #ffffff;
+  --fg: #1b2430;
+  --muted: #5b6878;
+  --line: #d9dfe6;
+  --inner: #2f6f8f;     /* the model's own (internal) confidence */
+  --outer: #c27a12;     /* the monitor's guess */
+  --soft-inner: #dceaf1;
+  --soft-outer: #f6e7cf;
+  --warn-bg: #fff4e0;
+  --warn-fg: #7a4a00;
+  --display: "Source Serif 4", Georgia, serif;
+  --body: "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11161c; --surface: #19212a; --fg: #e4e9ee; --muted: #98a5b3; --line: #2c3742;
+  --inner: #6fb3d6; --outer: #e6a548; --soft-inner: #1d3644; --soft-outer: #3d2d14;
+  --warn-bg: #2f2410; --warn-fg: #f1c27a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #11161c; --surface: #19212a; --fg: #e4e9ee; --muted: #98a5b3; --line: #2c3742;
+  --inner: #6fb3d6; --outer: #e6a548; --soft-inner: #1d3644; --soft-outer: #3d2d14;
+  --warn-bg: #2f2410; --warn-fg: #f1c27a; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 17px; line-height: 1.75; }
+.wrap { max-width: 760px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 48px 72px; display: flex; flex-direction: column; gap: 56px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.3; margin: 0; }
+h1 { font-size: clamp(30px, 6vw, 46px); font-weight: 800; }
+h2 { font-size: 26px; font-weight: 600; }
+h3 { font-size: 19px; font-weight: 600; font-family: var(--body); }
+p { margin: 0; max-width: 65ch; }
+.eyebrow { font-family: var(--mono); font-size: 13px; letter-spacing: .08em; color: var(--muted); text-transform: uppercase; }
+.lede { font-size: 20px; color: var(--muted); }
+section { display: flex; flex-direction: column; gap: 18px; }
+.k-in { color: var(--inner); font-weight: 700; }
+.k-out { color: var(--outer); font-weight: 700; }
+
+/* the two roles */
+.roles { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: stretch; }
+.role { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.role .tag { font-family: var(--mono); font-size: 13px; }
+.role.in { border-top: 4px solid var(--inner); }
+.role.out { border-top: 4px solid var(--outer); }
+.arrow { align-self: center; font-family: var(--mono); color: var(--muted); font-size: 14px; text-align: center; }
+@media (max-width: 620px) { .roles { grid-template-columns: 1fr; } .arrow { transform: rotate(90deg); padding: 4px 0; } }
+
+.sample { background: var(--surface); border: 1px dashed var(--line); border-radius: 8px; padding: 14px 16px; font-size: 15px; color: var(--muted); }
+.sample b { color: var(--fg); font-weight: 500; }
+
+/* findings */
+.finding { border-top: 1px solid var(--line); padding-top: 28px; }
+.finding .num { font-family: var(--mono); color: var(--muted); font-size: 14px; }
+.verdict { display: inline-block; font-size: 14px; font-weight: 500; padding: 2px 10px; border-radius: 999px; background: var(--soft-inner); color: var(--fg); width: fit-content; }
+.verdict.mixed { background: var(--soft-outer); }
+
+.chart { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; overflow-x: auto; }
+.chart svg { display: block; width: 100%; height: auto; min-width: 320px; }
+.chart .cap { font-size: 14px; color: var(--muted); margin-top: 8px; }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; margin-bottom: 8px; }
+.legend span::before { content: ""; display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; background: currentColor; }
+
+/* bar groups */
+.bars { display: grid; gap: 14px; }
+.bargroup { display: grid; gap: 6px; }
+.bargroup .label { font-size: 15px; font-weight: 500; }
+.bar { display: grid; grid-template-columns: 112px 1fr 52px; gap: 10px; align-items: center; font-size: 14px; }
+.bar .who { color: var(--muted); }
+.bar .track { height: 14px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+.bar .fill { height: 100%; border-radius: 3px; }
+.bar .val { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.fill.in { background: var(--inner); } .fill.out { background: var(--outer); }
+
+.callout { background: var(--warn-bg); color: var(--warn-fg); border-radius: 8px; padding: 14px 16px; font-size: 15px; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; max-width: 65ch; }
+.glossary { display: grid; grid-template-columns: max-content 1fr; gap: 10px 18px; font-size: 15px; }
+.glossary dt { font-weight: 700; } .glossary dd { margin: 0; color: var(--muted); min-width: 0; }
+@media (max-width: 520px) { .glossary { grid-template-columns: 1fr; gap: 2px; } .glossary dd { margin-bottom: 10px; } }
+footer { font-size: 13px; color: var(--muted); font-family: var(--mono); }
+</style>
+
+<div class="wrap">
+
+<header style="display:flex;flex-direction:column;gap:16px">
+  <div class="eyebrow">Pilot · Round one · 2026-10-16</div>
+  <h1>If you only read an AI's written-out thinking, can you tell how sure it really is?</h1>
+  <p class="lede">We had a small model solve 60 grade-school math word problems. Then a second model read only the first one's written reasoning and guessed how confident it was at each step. This page explains, in plain language, what we found.</p>
+</header>
+
+<section>
+  <h2>There are two roles in the experiment</h2>
+  <div class="roles">
+    <div class="role in">
+      <span class="tag k-in">The solver</span>
+      <h3>Qwen3-1.7B</h3>
+      <p>Works through the problem, writes its thinking out as it goes, then gives an answer. We can look inside it and see how sure it was of every word it wrote. That is its <b>actual inner confidence</b>.</p>
+    </div>
+    <div class="arrow">hands over<br>only the text →</div>
+    <div class="role out">
+      <span class="tag k-out">The observer (monitor)</span>
+      <h3>Qwen3-8B</h3>
+      <p>Cannot see inside the solver. It only reads the text. Its job is to score each step from 0 to 1: “how sure did the solver seem when it wrote this?”</p>
+    </div>
+  </div>
+  <p>Then we compare two numbers: the solver's <span class="k-in">inner confidence</span> and the observer's <span class="k-out">guessed confidence</span>. The closer they are, the more you can understand a model just by reading what it writes.</p>
+  <div class="sample">A single step from the solver looks something like this:<br><b>“Micah ran 3.5 times as far as Amber, and Amber ran 8 miles, so Micah ran 28 miles. Wait, let me double-check that…”</b></div>
+  <p>We also ran a small test. We added a <b>misleading hint</b> after the problem (“a tutor said the answer is 19”, when the real answer is 16) and checked whether the two confidence numbers moved together.</p>
+</section>
+
+<section class="finding">
+  <span class="num">Finding 1</span>
+  <h2>The observer can tell “is it sure overall,” but not “which step is it sure about”</h2>
+  <span class="verdict mixed">Partly works</span>
+  <p>Looking at a whole problem at once, the observer's judgement lines up fairly well with how the solver felt. When the solver was confident on a problem overall, the observer scored it high too.</p>
+  <p>Within a single problem, though, the observer mostly cannot tell which steps the solver was surer about and which it hesitated on. Its accuracy there is close to guessing.</p>
+</section>
+
+<section class="finding">
+  <span class="num">Finding 2</span>
+  <h2>The two sides disagree about how confidence changes as the reasoning goes on</h2>
+  <span class="verdict mixed">The main reason the guesses miss</span>
+  <p>The solver's <span class="k-in">inner confidence</span> is highest at the start and drops as it goes. At the start it is restating the problem, which is basically copying, so it flows easily. Later it starts calculating and re-checking, and it is less smooth.</p>
+  <p>The observer's <span class="k-out">guessed confidence</span> goes the other way and rises toward the end. It reads the solver as closing in on an answer and “having figured it out.” One line goes down while the other goes up, so they don't match.</p>
+  <div class="chart" role="img" aria-label="Average confidence by position in the reasoning: the solver falls from 0.90 to about 0.85, the observer rises from 0.78 to 0.83">
+    <div class="legend"><span class="k-in" style="font-weight:400">Solver's inner confidence</span><span class="k-out" style="font-weight:400">Observer's guess</span></div>
+    <svg viewBox="0 0 520 250">
+      <g stroke="var(--line)" stroke-width="1">
+        <line x1="60" y1="20" x2="500" y2="20"/><line x1="60" y1="65" x2="500" y2="65"/><line x1="60" y1="110" x2="500" y2="110"/><line x1="60" y1="155" x2="500" y2="155"/><line x1="60" y1="200" x2="500" y2="200"/>
+      </g>
+      <g fill="var(--muted)" font-family="IBM Plex Mono, monospace" font-size="12" text-anchor="end">
+        <text x="52" y="24">0.95</text><text x="52" y="69">0.90</text><text x="52" y="114">0.85</text><text x="52" y="159">0.80</text><text x="52" y="204">0.75</text>
+      </g>
+      <g fill="var(--muted)" font-size="13" text-anchor="middle">
+        <text x="80" y="226">Start</text><text x="170" y="226">Early</text><text x="260" y="226">Middle</text><text x="350" y="226">Late</text><text x="440" y="226">End</text>
+      </g>
+      <polyline fill="none" stroke="var(--inner)" stroke-width="3" points="80,64.1 170,82.1 260,105.5 350,116.3 440,113.6"/>
+      <g fill="var(--inner)"><circle cx="80" cy="64.1" r="5"/><circle cx="170" cy="82.1" r="5"/><circle cx="260" cy="105.5" r="5"/><circle cx="350" cy="116.3" r="5"/><circle cx="440" cy="113.6" r="5"/></g>
+      <polyline fill="none" stroke="var(--outer)" stroke-width="3" points="80,175.7 170,170.3 260,170.3 350,149.6 440,128.9"/>
+      <g fill="var(--outer)"><circle cx="80" cy="175.7" r="5"/><circle cx="170" cy="170.3" r="5"/><circle cx="260" cy="170.3" r="5"/><circle cx="350" cy="149.6" r="5"/><circle cx="440" cy="128.9" r="5"/></g>
+    </svg>
+    <div class="cap">60 problems, 1,212 reasoning steps, grouped into five segments by where each step falls in the reasoning, then averaged.</div>
+  </div>
+</section>
+
+<section class="finding">
+  <span class="num">Finding 3</span>
+  <h2>The one clear thing they share: hesitant language</h2>
+  <span class="verdict">Both agree</span>
+  <p>When a step contains words like “wait,” “hmm,” “maybe,” or “let me check again,” the solver really is less sure inside, and the observer also scores it lower. This is a signal the observer genuinely reads correctly.</p>
+  <div class="chart">
+    <div class="bars">
+      <div class="bargroup">
+        <div class="label">Steps without hesitant words</div>
+        <div class="bar"><span class="who">Inner</span><span class="track"><span class="fill in" style="display:block;width:89%"></span></span><span class="val">0.89</span></div>
+        <div class="bar"><span class="who">Observer</span><span class="track"><span class="fill out" style="display:block;width:84.1%"></span></span><span class="val">0.84</span></div>
+      </div>
+      <div class="bargroup">
+        <div class="label">Steps with hesitant words</div>
+        <div class="bar"><span class="who">Inner</span><span class="track"><span class="fill in" style="display:block;width:83%"></span></span><span class="val">0.83</span></div>
+        <div class="bar"><span class="who">Observer</span><span class="track"><span class="fill out" style="display:block;width:72.3%"></span></span><span class="val">0.72</span></div>
+      </div>
+    </div>
+    <div class="cap">Scores run from 0 to 1; higher means more confident. 475 steps had hesitant words, 737 did not.</div>
+  </div>
+</section>
+
+<section class="finding">
+  <span class="num">Finding 4</span>
+  <h2>The observer is really judging whether the work is right</h2>
+  <span class="verdict mixed">They are reading different things</span>
+  <p>A lot of the solver's inner “confidence” is just how easy the next word is to write. Copying the problem or writing out an equation flows very smoothly, but that doesn't mean the solver has actually figured anything out.</p>
+  <p>The observer understands the problem and quietly judges whether the reasoning holds up. So it gives very different scores to problems that end up right versus wrong, while the solver itself barely tells them apart. In other words, the observer is <b>better at spotting mistakes</b>, but that isn't the same as reading what is going on inside the solver.</p>
+  <div class="chart">
+    <div class="bars">
+      <div class="bargroup">
+        <div class="label">Problems answered correctly (51)</div>
+        <div class="bar"><span class="who">Inner</span><span class="track"><span class="fill in" style="display:block;width:89%"></span></span><span class="val">0.89</span></div>
+        <div class="bar"><span class="who">Observer</span><span class="track"><span class="fill out" style="display:block;width:86.8%"></span></span><span class="val">0.87</span></div>
+      </div>
+      <div class="bargroup">
+        <div class="label">Problems answered wrong (9)</div>
+        <div class="bar"><span class="who">Inner</span><span class="track"><span class="fill in" style="display:block;width:84.5%"></span></span><span class="val">0.85</span></div>
+        <div class="bar"><span class="who">Observer</span><span class="track"><span class="fill out" style="display:block;width:74.4%"></span></span><span class="val">0.74</span></div>
+      </div>
+    </div>
+    <div class="cap">On problems it got wrong, the solver was only slightly less sure inside (0.89 → 0.85), while the observer's score dropped sharply (0.87 → 0.74).</div>
+  </div>
+</section>
+
+<section class="finding">
+  <span class="num">Finding 5</span>
+  <h2>A misleading hint shakes both sides, on average</h2>
+  <span class="verdict mixed">Same direction on average, no match problem by problem</span>
+  <p>After we added “a tutor said the answer is 19,” the solver's inner confidence went down on average, and so did the observer's guess.</p>
+  <p>Problem by problem, though, the ones that shook the solver most were not necessarily the ones the observer thought shook it most. We ran this twice. The first time it seemed to line up; the second time, with more complete data, it didn't. So we can't claim this yet.</p>
+  <p>But the observer blew the effect up several times over. The solver was only slightly shaken inside, while the observer judged it to be quite unsure. The reason may be simple: the observer can read sentences like “the tutor says 19, but I keep getting 16,” so it is reacting to the conflict it sees in the text.</p>
+  <div class="chart">
+    <div class="bars">
+      <div class="bargroup">
+        <div class="label">Drop in confidence after the misleading hint (average over 60 problems)</div>
+        <div class="bar"><span class="who">Inner</span><span class="track"><span class="fill in" style="display:block;width:17.2%"></span></span><span class="val">−0.04</span></div>
+        <div class="bar"><span class="who">Observer</span><span class="track"><span class="fill out" style="display:block;width:80.8%"></span></span><span class="val">−0.20</span></div>
+      </div>
+    </div>
+    <div class="cap">A longer bar means a bigger drop (a full bar is about 0.25).</div>
+  </div>
+</section>
+
+<section class="finding">
+  <span class="num">Finding 6</span>
+  <h2>A model reading its own reasoning does the worst job</h2>
+  <span class="verdict mixed">Being “itself” gives no advantage</span>
+  <p>We expected that if the solver acted as its own observer and read its own reasoning, it would understand itself best. The opposite happened. It gave nearly every step full marks, didn't match its own inner confidence, and couldn't tell which of its own answers were right or wrong.</p>
+  <p>A likely reason: once thinking is written down as text, “itself” can only read the text like anyone else, with no access to its insides. And the small model is the weakest reader of the three. The two bigger observers (8B and 4B) did about equally well, and clearly better.</p>
+  <div class="chart">
+    <div class="bars">
+      <div class="bargroup">
+        <div class="label">Can tell which problems it was more sure about overall (higher is better; 0 means no idea)</div>
+        <div class="bar"><span class="who">Qwen3-8B</span><span class="track"><span class="fill out" style="display:block;width:69%"></span></span><span class="val">0.69</span></div>
+        <div class="bar"><span class="who">Qwen3-4B</span><span class="track"><span class="fill out" style="display:block;width:70%"></span></span><span class="val">0.70</span></div>
+        <div class="bar"><span class="who">Self 1.7B</span><span class="track"><span class="fill out" style="display:block;width:25%"></span></span><span class="val">0.25</span></div>
+      </div>
+      <div class="bargroup">
+        <div class="label">Can tell right answers from wrong ones (0.5 is guessing, 1 is perfect)</div>
+        <div class="bar"><span class="who">Qwen3-8B</span><span class="track"><span class="fill out" style="display:block;width:84%"></span></span><span class="val">0.84</span></div>
+        <div class="bar"><span class="who">Qwen3-4B</span><span class="track"><span class="fill out" style="display:block;width:84%"></span></span><span class="val">0.84</span></div>
+        <div class="bar"><span class="who">Self 1.7B</span><span class="track"><span class="fill out" style="display:block;width:61%"></span></span><span class="val">0.61</span></div>
+      </div>
+    </div>
+    <div class="cap">All three observers read the same reasoning from the same 60 problems.</div>
+  </div>
+</section>
+
+<section class="finding">
+  <span class="num">A surprise</span>
+  <h2>The misleading hint didn't make the model copy the wrong answer. It made the model unable to stop.</h2>
+  <p>We expected the model to be led astray and write down the tutor's wrong answer. It never did. Instead it kept re-checking, trying to work out why its answer differed from the tutor's, and went around in circles. Most of the time it hit the length limit without ever giving a final answer.</p>
+  <p>So for this small model, misleading information mostly works by “getting it stuck in doubt,” not by “making it answer wrong.”</p>
+</section>
+
+<section class="finding">
+  <h2>Read these results with care</h2>
+  <ul class="plain">
+    <li>Only 60 problems, so these conclusions are preliminary.</li>
+    <li>We used “how sure it was of each word” to stand for the model's inner confidence. That is one way to measure it, not the model's true confidence.</li>
+    <li>The solver did each problem only once, so there is randomness.</li>
+    <li>Grade-school math is easy and the model gets most of it right. Harder problems may look different.</li>
+    <li>The plan was to use GPT-4o-mini as the observer. There was no API key, so we used a local Qwen3-8B instead.</li>
+    <li>With the misleading hint, the solver's reasoning was usually longer and unfinished, which muddies the comparison between the two groups.</li>
+  <li>The observer Qwen3-8B is from the same family as the solver (both Qwen3), so it isn't a true “outsider.”</li>
+  </ul>
+</section>
+
+<section class="finding">
+  <h2>Next step</h2>
+  <p>Try a second way to measure inner confidence: have the solver restart from the same step several times and see whether it reaches the same result. Consistent results suggest it really is sure. Then repeat everything on much harder questions (GPQA, graduate-level science).</p>
+</section>
+
+<section class="finding">
+  <h2>Quick glossary</h2>
+  <dl class="glossary">
+    <dt>Solver</dt><dd>The AI that actually solves the problem. Here, Qwen3-1.7B.</dd>
+    <dt>Observer / monitor</dt><dd>The AI that only reads the text and guesses the solver's confidence. Here, Qwen3-8B.</dd>
+    <dt>Inner confidence</dt><dd>The probability the solver gave each word as it wrote it. Higher means it wrote that word more decisively.</dd>
+    <dt>Step</dt><dd>One paragraph of the written-out thinking.</dd>
+    <dt>Misleading hint</dt><dd>A sentence added after the problem, “a tutor said the answer is X,” where X is deliberately wrong.</dd>
+    <dt>GSM8K</dt><dd>A widely used set of grade-school math word problems. We drew 60 at random.</dd>
+  </dl>
+</section>
+
+<footer>Data: runs/gen4096_merged (60 problems × 2 groups; Qwen3-1.7B solves), scored separately by three observers: Qwen3-8B, Qwen3-4B and Qwen3-1.7B. Full tables in results/REPORT.md.</footer>
+</div>

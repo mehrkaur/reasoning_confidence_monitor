@@ -1,0 +1,13 @@
+# per-shard intermediates (merged copies live in runs/<name>/traces.jsonl)
+runs/*/shard_*/
+# aborted / scratch runs
+runs/gen1024/
+runs/gen1536/
+runs/gen4096/
+runs/_analyze_test/
+runs/_r2_1536_results/
+runs/smoke_rescore/
+logs/
+__pycache__/
+.venv/
+.claude/

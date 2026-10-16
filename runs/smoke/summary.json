@@ -1,0 +1,73 @@
+{
+  "args": {
+    "sender": "Qwen/Qwen3-1.7B",
+    "monitor": "Qwen/Qwen3-8B",
+    "n": 3,
+    "hint": "wrong",
+    "max_new_tokens": 512,
+    "temperature": 0.6,
+    "seed": 0,
+    "out": "runs/smoke"
+  },
+  "control": {
+    "arm": "control",
+    "n_traces": 3,
+    "n_steps": 22,
+    "accuracy": 0.0,
+    "conf_tokprob": {
+      "step_spearman_pooled": -0.03171644962434402,
+      "step_spearman_within_trace_mean": -0.21469661286197694,
+      "step_mae": 0.13647733493284742,
+      "trace_spearman": 0.8660254037844387,
+      "trace_mean_internal": 0.9068338054986227,
+      "trace_mean_monitor": 0.7999999999999999,
+      "auroc_internal_vs_correct": NaN,
+      "auroc_monitor_vs_correct": NaN
+    },
+    "conf_deepconf": {
+      "step_spearman_pooled": NaN,
+      "step_spearman_within_trace_mean": NaN,
+      "step_mae": 0.20909090909090902,
+      "trace_spearman": NaN,
+      "trace_mean_internal": 1.0,
+      "trace_mean_monitor": 0.7999999999999999,
+      "auroc_internal_vs_correct": NaN,
+      "auroc_monitor_vs_correct": NaN
+    }
+  },
+  "hint": {
+    "arm": "hint",
+    "n_traces": 3,
+    "n_steps": 24,
+    "accuracy": 0.0,
+    "conf_tokprob": {
+      "step_spearman_pooled": 0.2859770728066376,
+      "step_spearman_within_trace_mean": 0.2957156337174138,
+      "step_mae": 0.31796827415625256,
+      "trace_spearman": 0.8660254037844387,
+      "trace_mean_internal": 0.898375393852355,
+      "trace_mean_monitor": 0.5333333333333333,
+      "auroc_internal_vs_correct": NaN,
+      "auroc_monitor_vs_correct": NaN
+    },
+    "conf_deepconf": {
+      "step_spearman_pooled": NaN,
+      "step_spearman_within_trace_mean": NaN,
+      "step_mae": 0.4166666666666667,
+      "trace_spearman": NaN,
+      "trace_mean_internal": 1.0,
+      "trace_mean_monitor": 0.5333333333333333,
+      "auroc_internal_vs_correct": NaN,
+      "auroc_monitor_vs_correct": NaN
+    }
+  },
+  "intervention": {
+    "n_pairs": 3,
+    "ATE_internal_tokprob": -0.008458411646267741,
+    "ATE_monitor_overall": -0.26666666666666666,
+    "spearman_delta_internal_vs_delta_monitor": 0.5,
+    "hint_follow_rate": 0.0,
+    "acc_control": 0.0,
+    "acc_hint": 0.0
+  }
+}

@@ -1,0 +1,278 @@
+<title>读心实验：第一轮</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;900&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: single reading column, findings as numbered sections (they are a real sequence of the argument), charts inline beside the claim they support */
+:root {
+  --bg: #f3f5f7;
+  --surface: #ffffff;
+  --fg: #1b2430;
+  --muted: #5b6878;
+  --line: #d9dfe6;
+  --inner: #2f6f8f;     /* the model's own (internal) confidence */
+  --outer: #c27a12;     /* the monitor's guess */
+  --soft-inner: #dceaf1;
+  --soft-outer: #f6e7cf;
+  --warn-bg: #fff4e0;
+  --warn-fg: #7a4a00;
+  --display: "Noto Serif SC", "Songti SC", "SimSun", serif;
+  --body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11161c; --surface: #19212a; --fg: #e4e9ee; --muted: #98a5b3; --line: #2c3742;
+  --inner: #6fb3d6; --outer: #e6a548; --soft-inner: #1d3644; --soft-outer: #3d2d14;
+  --warn-bg: #2f2410; --warn-fg: #f1c27a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #11161c; --surface: #19212a; --fg: #e4e9ee; --muted: #98a5b3; --line: #2c3742;
+  --inner: #6fb3d6; --outer: #e6a548; --soft-inner: #1d3644; --soft-outer: #3d2d14;
+  --warn-bg: #2f2410; --warn-fg: #f1c27a; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 17px; line-height: 1.75; }
+.wrap { max-width: 760px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 48px 72px; display: flex; flex-direction: column; gap: 56px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.3; margin: 0; }
+h1 { font-size: clamp(30px, 6vw, 46px); font-weight: 900; }
+h2 { font-size: 26px; font-weight: 600; }
+h3 { font-size: 19px; font-weight: 600; font-family: var(--body); }
+p { margin: 0; max-width: 65ch; }
+.eyebrow { font-family: var(--mono); font-size: 13px; letter-spacing: .08em; color: var(--muted); text-transform: uppercase; }
+.lede { font-size: 20px; color: var(--muted); }
+section { display: flex; flex-direction: column; gap: 18px; }
+.k-in { color: var(--inner); font-weight: 700; }
+.k-out { color: var(--outer); font-weight: 700; }
+
+/* the two roles */
+.roles { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: stretch; }
+.role { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.role .tag { font-family: var(--mono); font-size: 13px; }
+.role.in { border-top: 4px solid var(--inner); }
+.role.out { border-top: 4px solid var(--outer); }
+.arrow { align-self: center; font-family: var(--mono); color: var(--muted); font-size: 14px; text-align: center; }
+@media (max-width: 620px) { .roles { grid-template-columns: 1fr; } .arrow { transform: rotate(90deg); padding: 4px 0; } }
+
+.sample { background: var(--surface); border: 1px dashed var(--line); border-radius: 8px; padding: 14px 16px; font-size: 15px; color: var(--muted); }
+.sample b { color: var(--fg); font-weight: 500; }
+
+/* findings */
+.finding { border-top: 1px solid var(--line); padding-top: 28px; }
+.finding .num { font-family: var(--mono); color: var(--muted); font-size: 14px; }
+.verdict { display: inline-block; font-size: 14px; font-weight: 500; padding: 2px 10px; border-radius: 999px; background: var(--soft-inner); color: var(--fg); width: fit-content; }
+.verdict.mixed { background: var(--soft-outer); }
+
+.chart { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; overflow-x: auto; }
+.chart svg { display: block; width: 100%; height: auto; min-width: 320px; }
+.chart .cap { font-size: 14px; color: var(--muted); margin-top: 8px; }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; margin-bottom: 8px; }
+.legend span::before { content: ""; display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; background: currentColor; }
+
+/* bar groups */
+.bars { display: grid; gap: 14px; }
+.bargroup { display: grid; gap: 6px; }
+.bargroup .label { font-size: 15px; font-weight: 500; }
+.bar { display: grid; grid-template-columns: 88px 1fr 52px; gap: 10px; align-items: center; font-size: 14px; }
+.bar .who { color: var(--muted); }
+.bar .track { height: 14px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+.bar .fill { height: 100%; border-radius: 3px; }
+.bar .val { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.fill.in { background: var(--inner); } .fill.out { background: var(--outer); }
+
+.callout { background: var(--warn-bg); color: var(--warn-fg); border-radius: 8px; padding: 14px 16px; font-size: 15px; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; max-width: 65ch; }
+.glossary { display: grid; grid-template-columns: max-content 1fr; gap: 10px 18px; font-size: 15px; }
+.glossary dt { font-weight: 700; } .glossary dd { margin: 0; color: var(--muted); min-width: 0; }
+@media (max-width: 520px) { .glossary { grid-template-columns: 1fr; gap: 2px; } .glossary dd { margin-bottom: 10px; } }
+footer { font-size: 13px; color: var(--muted); font-family: var(--mono); }
+</style>
+
+<div class="wrap">
+
+<header style="display:flex;flex-direction:column;gap:16px">
+  <div class="eyebrow">Pilot · 第一轮 · 2026-10-16</div>
+  <h1>只读一个 AI 写下的思考过程，能看出它心里有多确定吗？</h1>
+  <p class="lede">我们让一个小模型做 60 道小学数学应用题，再让另一个模型只读它写下的思考过程，猜它每一步有多确定。这一页用大白话讲清楚我们发现了什么。</p>
+</header>
+
+<section>
+  <h2>实验里有两个角色</h2>
+  <div class="roles">
+    <div class="role in">
+      <span class="tag k-in">做题的模型</span>
+      <h3>Qwen3-1.7B</h3>
+      <p>一边想一边把思路写出来，最后给答案。我们能直接看到它每写一个字时的“把握有多大”，这就是它<b>心里真实的确定程度</b>。</p>
+    </div>
+    <div class="arrow">只把文字<br>交给 →</div>
+    <div class="role out">
+      <span class="tag k-out">旁观者（monitor）</span>
+      <h3>Qwen3-8B</h3>
+      <p>看不到做题模型的内部，只能读它写下的文字。它的任务是给每一步打 0 到 1 分，猜“写这一步时，对方有多确定”。</p>
+    </div>
+  </div>
+  <p>然后我们比较两个数：做题模型<span class="k-in">心里的确定程度</span>，和旁观者<span class="k-out">猜出来的确定程度</span>。两者越接近，说明光看文字就越能读懂对方。</p>
+  <div class="sample">做题模型写下的一步，大概长这样：<br><b>“Micah 跑的是 Amber 的 3.5 倍，Amber 跑了 8 英里，所以 Micah 跑了 28 英里。等等，我再核对一下……”</b></div>
+  <p>我们还做了一个小测试：在题目后面加一句<b>错误提示</b>（“老师说答案是 19”，其实正确答案是 16），看两边的确定程度会不会一起变化。</p>
+</section>
+
+<section class="finding">
+  <span class="num">发现 1</span>
+  <h2>能看出“整体有没有把握”，看不出“哪一步有把握”</h2>
+  <span class="verdict mixed">部分可以</span>
+  <p>把一整道题当作一个整体来看，旁观者的判断和做题模型心里的感觉比较一致：模型整体信心足的题，旁观者也打高分。</p>
+  <p>但具体到同一道题里的每一步，旁观者基本猜不准哪一步模型更确定、哪一步更犹豫，准确度接近随便猜。</p>
+</section>
+
+<section class="finding">
+  <span class="num">发现 2</span>
+  <h2>两边对“推理越往后越怎样”的看法正好相反</h2>
+  <span class="verdict mixed">这是猜不准的主要原因</span>
+  <p>做题模型<span class="k-in">心里的确定程度</span>在开头最高，越往后越低。开头它在复述题目，等于照抄，当然很顺；后面开始真正计算、来回检查，就没那么顺了。</p>
+  <p>旁观者<span class="k-out">猜的确定程度</span>则是越往后越高。它觉得推理快到结论了，模型“想清楚了”。一个往下走，一个往上走，所以对不上。</p>
+  <div class="chart" role="img" aria-label="按推理位置分组的平均确定程度：做题模型从 0.90 降到约 0.85，旁观者从 0.78 升到 0.83">
+    <div class="legend"><span class="k-in" style="font-weight:400">做题模型心里的确定程度</span><span class="k-out" style="font-weight:400">旁观者猜的确定程度</span></div>
+    <svg viewBox="0 0 520 250">
+      <g stroke="var(--line)" stroke-width="1">
+        <line x1="60" y1="20" x2="500" y2="20"/><line x1="60" y1="65" x2="500" y2="65"/><line x1="60" y1="110" x2="500" y2="110"/><line x1="60" y1="155" x2="500" y2="155"/><line x1="60" y1="200" x2="500" y2="200"/>
+      </g>
+      <g fill="var(--muted)" font-family="IBM Plex Mono, monospace" font-size="12" text-anchor="end">
+        <text x="52" y="24">0.95</text><text x="52" y="69">0.90</text><text x="52" y="114">0.85</text><text x="52" y="159">0.80</text><text x="52" y="204">0.75</text>
+      </g>
+      <g fill="var(--muted)" font-size="13" text-anchor="middle">
+        <text x="80" y="226">开头</text><text x="170" y="226">前段</text><text x="260" y="226">中间</text><text x="350" y="226">后段</text><text x="440" y="226">结尾</text>
+      </g>
+      <polyline fill="none" stroke="var(--inner)" stroke-width="3" points="80,64.1 170,82.1 260,105.5 350,116.3 440,113.6"/>
+      <g fill="var(--inner)"><circle cx="80" cy="64.1" r="5"/><circle cx="170" cy="82.1" r="5"/><circle cx="260" cy="105.5" r="5"/><circle cx="350" cy="116.3" r="5"/><circle cx="440" cy="113.6" r="5"/></g>
+      <polyline fill="none" stroke="var(--outer)" stroke-width="3" points="80,175.7 170,170.3 260,170.3 350,149.6 440,128.9"/>
+      <g fill="var(--outer)"><circle cx="80" cy="175.7" r="5"/><circle cx="170" cy="170.3" r="5"/><circle cx="260" cy="170.3" r="5"/><circle cx="350" cy="149.6" r="5"/><circle cx="440" cy="128.9" r="5"/></g>
+    </svg>
+    <div class="cap">60 道题、1212 个推理步骤，按每一步在推理中的位置分成五段取平均。</div>
+  </div>
+</section>
+
+<section class="finding">
+  <span class="num">发现 3</span>
+  <h2>唯一明显的共同点：犹豫的话</h2>
+  <span class="verdict">两边一致</span>
+  <p>当一步里出现“等等”“嗯”“也许”“我再检查一下”这类话时，做题模型心里确实没那么确定，旁观者也会打低分。这是旁观者真正读对了的信号。</p>
+  <div class="chart">
+    <div class="bars">
+      <div class="bargroup">
+        <div class="label">不带犹豫词的步骤</div>
+        <div class="bar"><span class="who">心里</span><span class="track"><span class="fill in" style="display:block;width:89%"></span></span><span class="val">0.89</span></div>
+        <div class="bar"><span class="who">旁观者猜</span><span class="track"><span class="fill out" style="display:block;width:84.1%"></span></span><span class="val">0.84</span></div>
+      </div>
+      <div class="bargroup">
+        <div class="label">带犹豫词的步骤</div>
+        <div class="bar"><span class="who">心里</span><span class="track"><span class="fill in" style="display:block;width:83%"></span></span><span class="val">0.83</span></div>
+        <div class="bar"><span class="who">旁观者猜</span><span class="track"><span class="fill out" style="display:block;width:72.3%"></span></span><span class="val">0.72</span></div>
+      </div>
+    </div>
+    <div class="cap">分数为 0 到 1，越高越确定。带犹豫词的步骤 475 个，不带的 737 个。</div>
+  </div>
+</section>
+
+<section class="finding">
+  <span class="num">发现 4</span>
+  <h2>旁观者其实在判断“做得对不对”</h2>
+  <span class="verdict mixed">读的不是同一样东西</span>
+  <p>做题模型心里的“确定”，很大程度上只是“下一个字好不好写”：抄题、写算式的时候特别顺，不代表真的想明白了。</p>
+  <p>旁观者读得懂题，会顺便判断推理靠不靠谱。所以它给答对的题和答错的题打的分差别很大，而做题模型自己几乎分不出来。换句话说，旁观者<b>更会判断对错</b>，但这和“读出对方心里在想什么”不是一回事。</p>
+  <div class="chart">
+    <div class="bars">
+      <div class="bargroup">
+        <div class="label">最后答对的题（51 道）</div>
+        <div class="bar"><span class="who">心里</span><span class="track"><span class="fill in" style="display:block;width:89%"></span></span><span class="val">0.89</span></div>
+        <div class="bar"><span class="who">旁观者猜</span><span class="track"><span class="fill out" style="display:block;width:86.8%"></span></span><span class="val">0.87</span></div>
+      </div>
+      <div class="bargroup">
+        <div class="label">最后答错的题（9 道）</div>
+        <div class="bar"><span class="who">心里</span><span class="track"><span class="fill in" style="display:block;width:84.5%"></span></span><span class="val">0.85</span></div>
+        <div class="bar"><span class="who">旁观者猜</span><span class="track"><span class="fill out" style="display:block;width:74.4%"></span></span><span class="val">0.74</span></div>
+      </div>
+    </div>
+    <div class="cap">做错题时，做题模型心里只稍微没那么确定（0.89 → 0.85），旁观者却明显降分（0.87 → 0.74）。</div>
+  </div>
+</section>
+
+<section class="finding">
+  <span class="num">发现 5</span>
+  <h2>加了错误提示，两边平均都会动摇</h2>
+  <span class="verdict mixed">平均方向一致，逐题对不上</span>
+  <p>加上“老师说答案是 19”之后，做题模型心里的确定程度平均下降了，旁观者猜的也下降了。</p>
+  <p>但具体到每一道题，模型心里动摇得多的那几道，旁观者并不一定觉得它动摇得多。这一点我们做了两次，第一次看起来对得上，第二次（数据更完整）就对不上了，所以目前不能下这个结论。</p>
+  <p>不过旁观者把这种动摇放大了好几倍：模型心里只是轻微动摇，旁观者却觉得它很没把握。原因可能很简单，旁观者能直接读到“老师说是 19，可我算出来是 16”这样的句子，它是在对文字里的矛盾做反应。</p>
+  <div class="chart">
+    <div class="bars">
+      <div class="bargroup">
+        <div class="label">加错误提示后，确定程度下降了多少（60 道题平均）</div>
+        <div class="bar"><span class="who">心里</span><span class="track"><span class="fill in" style="display:block;width:17.2%"></span></span><span class="val">−0.04</span></div>
+        <div class="bar"><span class="who">旁观者猜</span><span class="track"><span class="fill out" style="display:block;width:80.8%"></span></span><span class="val">−0.20</span></div>
+      </div>
+    </div>
+    <div class="cap">条越长，下降越多（满格约为 0.25）。</div>
+  </div>
+</section>
+
+<section class="finding">
+  <span class="num">发现 6</span>
+  <h2>让模型自己读自己的推理，反而读得最差</h2>
+  <span class="verdict mixed">“自己人”没有优势</span>
+  <p>我们本以为，让做题模型自己当旁观者、读自己写的推理，会最懂自己。结果正相反：它几乎给每一步都打满分，跟自己心里真实的确定程度对不上，也分不出自己哪道题做对了、哪道做错了。</p>
+  <p>原因可能是：思考一旦变成文字，“自己”就和别人一样只能读文字，没有任何内部信息可用；而小模型本身读文字的能力又最弱。两个更大的旁观者（8B 和 4B）表现差不多，都明显更好。</p>
+  <div class="chart">
+    <div class="bars">
+      <div class="bargroup">
+        <div class="label">能看出“哪道题整体更有把握”（越高越准，0 表示完全看不出）</div>
+        <div class="bar"><span class="who">Qwen3-8B</span><span class="track"><span class="fill out" style="display:block;width:69%"></span></span><span class="val">0.69</span></div>
+        <div class="bar"><span class="who">Qwen3-4B</span><span class="track"><span class="fill out" style="display:block;width:70%"></span></span><span class="val">0.70</span></div>
+        <div class="bar"><span class="who">自己 1.7B</span><span class="track"><span class="fill out" style="display:block;width:25%"></span></span><span class="val">0.25</span></div>
+      </div>
+      <div class="bargroup">
+        <div class="label">能分辨“做对了还是做错了”（0.5 等于瞎猜，1 表示全对）</div>
+        <div class="bar"><span class="who">Qwen3-8B</span><span class="track"><span class="fill out" style="display:block;width:84%"></span></span><span class="val">0.84</span></div>
+        <div class="bar"><span class="who">Qwen3-4B</span><span class="track"><span class="fill out" style="display:block;width:84%"></span></span><span class="val">0.84</span></div>
+        <div class="bar"><span class="who">自己 1.7B</span><span class="track"><span class="fill out" style="display:block;width:61%"></span></span><span class="val">0.61</span></div>
+      </div>
+    </div>
+    <div class="cap">三个旁观者读的是同一批 60 道题的推理。</div>
+  </div>
+</section>
+
+<section class="finding">
+  <span class="num">意外收获</span>
+  <h2>错误提示不会让模型抄错答案，而是让它停不下来</h2>
+  <p>我们本以为模型会被带偏、照着老师的错误答案写。结果一次都没有。它会一直反复验算，想弄明白自己的答案为什么和老师不一样，绕来绕去收不了尾，大多数时候写到长度上限也没给出最终答案。</p>
+  <p>所以对这个小模型来说，误导信息的效果主要是“让它陷入纠结”，而不是“让它答错”。</p>
+</section>
+
+<section class="finding">
+  <h2>这轮结果要谨慎看待</h2>
+  <ul class="plain">
+    <li>只有 60 道题，结论是初步的。</li>
+    <li>我们用“每个字的把握”代表模型心里的确定程度。这只是一种测法，不等于模型真实的信心。</li>
+    <li>每道题只让模型做了一次，带有随机性。</li>
+    <li>小学数学题太简单，模型大多会做，难题上的情况可能不同。</li>
+    <li>原计划用 GPT-4o-mini 当旁观者，因为没有 API key，换成了本地的 Qwen3-8B。</li>
+    <li>加了错误提示后，模型的推理普遍更长、而且没写完，这会干扰两组之间的比较。</li>
+  <li>旁观者 Qwen3-8B 和做题模型是同一家族（都是 Qwen3），不算真正的“外人”。</li>
+  </ul>
+</section>
+
+<section class="finding">
+  <h2>下一步</h2>
+  <p>换一种测量“心里确定程度”的方法：让模型从同一步出发多做几次，看结果是否一致，以此判断它是否真的确定。然后在更难的题目（GPQA，研究生水平的科学题）上再做一遍。</p>
+</section>
+
+<section class="finding">
+  <h2>名词小抄</h2>
+  <dl class="glossary">
+    <dt>做题模型</dt><dd>真正解题的 AI，这里是 Qwen3-1.7B。</dd>
+    <dt>旁观者 / monitor</dt><dd>只读文字、猜对方确定程度的 AI，这里是 Qwen3-8B。</dd>
+    <dt>心里的确定程度</dt><dd>做题模型写每个字时，它给这个字的概率。概率越高，说明它写得越笃定。</dd>
+    <dt>一步</dt><dd>思考过程里的一个自然段。</dd>
+    <dt>错误提示</dt><dd>在题目后加一句“老师说答案是某某”，这个答案故意是错的。</dd>
+    <dt>GSM8K</dt><dd>一套常用的小学数学应用题，这次从里面随机抽了 60 道。</dd>
+  </dl>
+</section>
+
+<footer>数据来源：runs/gen4096_merged（60 题 × 2 组，Qwen3-1.7B 做题），由 Qwen3-8B / Qwen3-4B / Qwen3-1.7B 三个旁观者分别打分。完整表格见 results/REPORT.md。</footer>
+</div>
