@@ -1,0 +1,6 @@
+role,model,params_B,acc,sec
+A,Qwen/Qwen3-0.6B,0.6,0.625,113
+M_1,HuggingFaceTB/SmolLM2-1.7B-Instruct,1.71,0.5,761
+M_2,HuggingFaceTB/SmolLM2-360M-Instruct,0.36,0.0,143
+M_3,Qwen/Qwen3-1.7B,1.72,0.875,298
+M_4,Qwen/Qwen2.5-0.5B-Instruct,0.49,0.625,127

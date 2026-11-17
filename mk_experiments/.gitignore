@@ -1,0 +1,5 @@
+cache/
+**/cache/
+*.pkl
+__pycache__/
+.DS_Store

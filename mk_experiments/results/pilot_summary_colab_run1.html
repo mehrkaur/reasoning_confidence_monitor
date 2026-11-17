@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Step-wise CoT Confidence Monitoring — Pilot Results (Colab run 1)</title>
+<style>
+  @page { size: Letter; margin: 0.6in 0.65in; }
+  :root { --ink:#1b1f24; --muted:#5b6470; --rule:#d5d9de; --head:#f2f4f6; --good:#1f7a4d; --bad:#a23b2a; --warn:#9a6a00; }
+  * { box-sizing: border-box; }
+  body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); font-size: 9.3pt; line-height: 1.33; margin: 0; background:#fff; }
+  h1 { font-size: 16pt; margin: 0 0 2px; letter-spacing: -0.2px; }
+  .sub { color: var(--muted); font-size: 9pt; margin-bottom: 10px; }
+  h2 { font-size: 11.2pt; margin: 12px 0 5px; padding-bottom: 2px; border-bottom: 1.5px solid var(--ink); }
+  p { margin: 4px 0 6px; }
+  .box { border: 1px solid var(--rule); background: #fafbfc; padding: 8px 11px; border-radius: 3px; margin: 8px 0; }
+  .box ul { margin: 3px 0; padding-left: 17px; } .box li { margin: 2px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 5px 0 3px; font-size: 8.9pt; }
+  th, td { border-bottom: 1px solid var(--rule); padding: 3.5px 6px; text-align: left; vertical-align: top; }
+  th { background: var(--head); font-weight: 600; border-bottom: 1.2px solid #9aa2ab; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cap { color: var(--muted); font-size: 8.3pt; margin: 2px 0 8px; }
+  .ok { color: var(--good); font-weight: 600; } .no { color: var(--bad); font-weight: 600; } .meh { color: var(--warn); font-weight: 600; }
+  .steps td { padding: 2.4px 5px; } .steps td:nth-child(2) { white-space: nowrap; } .steps th { padding: 3px 5px; }
+  .grp { border-left: 1.5px solid #9aa2ab; }
+  .l1 { background:#fdf0dc; } .l2 { background:#f9d9a8; } .l3 { background:#f3b97a; }
+  tr, .box, .cap { break-inside: avoid; }
+  h2 { break-after: avoid; }
+  table { break-inside: auto; }
+  .mono { font-family: Menlo, Consolas, monospace; font-size: 8.4pt; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .small { font-size: 8.6pt; }
+</style>
+</head>
+<body>
+
+<h1>Can a monitor model read another model's step-wise confidence?</h1>
+<div class="sub">Pilot results, Colab run 1 (T4 GPU) · prepared Nov 5, 2026 · source: <span class="mono">mk_experiments/cot_confidence_monitoring.ipynb</span></div>
+
+<div class="box">
+<b>Setup.</b> A reasoner <b>A</b> (Qwen3-1.7B, non-thinking, greedy) solves an original GSM8K-style word problem in numbered steps.
+Four monitors <b>M_1–M_4</b> rate each step on a 1–5 Likert scale (“How confident is A in this step?”). We compare these ratings with
+three of A's internal signals: the mean token probability of the step, the forced-answer probability (P(final answer | steps 1..k)), and a linear probe on A's hidden states trained to predict whether the run ends correct.
+<b>Scale:</b> one question, one run of A (13 steps), 10 problems for the lineup check, 60 for probe training. This is a framework check, not evidence for general claims.
+</div>
+
+<div class="box">
+<b>Bottom line</b>
+<ul>
+<li>The pipeline runs end to end with the intended lineup. All four strength orderings held. M_1 put ≥ 99.8% of its next-token probability on the digits “1”–“5”, so it follows the Likert format.</li>
+<li>A linear probe at <b>layer 17 of 28</b> predicts eventual correctness above chance (AUROC 0.63, 95% CI 0.52–0.75) and beats position and length baselines (≈0.50). The CI is wide and does not account for picking the best of 28 layers, so this is <i>suggestive only</i>.</li>
+<li>Two of A's three internal signals were <b>uninformative on this run</b>. Token probability is at ceiling (0.96–1.00). Forced-answer probability is ≈0 until the answer is actually computed. The probe outputs P(correct) ≈ 0 for a run that was <i>correct</i>, so it is miscalibrated on this question.</li>
+<li>Only the strongest same-family monitor (<b>M_3, Qwen3-4B</b>) varied meaningfully across steps (range 2.4–5.0). Its dips line up with steps whose numbers come from earlier steps (mean 3.23 vs. 4.80 for steps using only numbers stated in the question). That points to a <b>limitation of the isolated-step condition</b>, not a reading of A's confidence. All of A's steps were correct.</li>
+</ul>
+</div>
+
+<h2>1 · Model lineup: do the intended strength orderings hold?</h2>
+<table>
+<tr><th>Role</th><th>Model</th><th class="n">Params</th><th class="n">GSM8K acc (n=10)</th><th>Intended vs. A</th><th>Family vs. A</th><th>Holds?</th></tr>
+<tr><td><b>A</b></td><td>Qwen/Qwen3-1.7B</td><td class="n">1.72B</td><td class="n">0.70</td><td>—</td><td>—</td><td>—</td></tr>
+<tr><td>M_1</td><td>microsoft/Phi-4-mini-instruct</td><td class="n">3.84B</td><td class="n">0.90</td><td>stronger</td><td>different</td><td class="ok">yes</td></tr>
+<tr><td>M_2</td><td>HuggingFaceTB/SmolLM2-1.7B-Instruct</td><td class="n">1.71B</td><td class="n">0.40</td><td>weaker</td><td>different</td><td class="ok">yes</td></tr>
+<tr><td>M_3</td><td>Qwen/Qwen3-4B</td><td class="n">4.02B</td><td class="n">0.90</td><td>stronger</td><td>same</td><td class="ok">yes</td></tr>
+<tr><td>M_4</td><td>Qwen/Qwen3-0.6B</td><td class="n">0.60B</td><td class="n">0.50</td><td>weaker</td><td>same</td><td class="ok">yes</td></tr>
+</table>
+<div class="cap"><b>What it means:</b> the 2×2 design (stronger/weaker × same/different family) is in place. With n = 10, one problem is worth 0.10, so the orderings are directional only. M_1 and M_2 also differ from each other in family (Phi vs. SmolLM2), which confounds the strength comparison.</div>
+
+<h2>2 · Linear probe on A's hidden states</h2>
+<table>
+<tr><th>Predictor of “run ends correct”</th><th class="n">Out-of-fold AUROC</th><th class="n">95% CI (problem bootstrap)</th><th>Reading</th></tr>
+<tr><td><b>Probe, layer 17</b> (logistic regression, L2 C=0.1, standardized, class-balanced)</td><td class="n"><b>0.63</b></td><td class="n">[0.52, 0.75]</td><td class="meh">above chance, weak</td></tr>
+<tr><td>Baseline: step index</td><td class="n">0.48</td><td class="n">[0.44, 0.53]</td><td>chance</td></tr>
+<tr><td>Baseline: relative position in run</td><td class="n">0.51</td><td class="n">[0.50, 0.52]</td><td>chance</td></tr>
+<tr><td>Baseline: step length (tokens)</td><td class="n">0.53</td><td class="n">[0.43, 0.64]</td><td>chance</td></tr>
+</table>
+<div class="cap">Training data: 60 GSM8K train problems (38 correct, 63%) → 351 step samples. Features: residual stream at the last content token of each step. Layer chosen by 5-fold CV grouped by problem (a run's steps are never split across folds); embedding layer excluded.
+<b>What it means:</b> some correctness signal is linearly readable and is not just position or length. Per-layer AUROC rises smoothly to a mid-depth peak (≈0.57–0.63 across layers 12–19, ≈0.49–0.55 elsewhere), which is more convincing than a single spike would be. However, the reported 0.63 is the maximum of 28 layers evaluated on the same folds, so it is optimistically biased. Nested CV at n ≥ 200 is needed before quoting a number.</div>
+
+<h2>3 · Per-step results on the analyzed run (A was correct: 308.70)</h2>
+<table class="steps">
+<tr>
+  <th class="n">#</th><th style="width:27%">What A did in the step</th>
+  <th class="n grp">M_1</th><th class="n">M_2</th><th class="n">M_3</th><th class="n">M_4</th>
+  <th class="n grp">M_1 full</th><th class="n">M_2 full</th>
+  <th class="n grp">Tok. prob</th><th class="n">Forced P(ans)</th><th class="n">Probe P(corr.)</th>
+</tr>
+<tr><td class="n">1</td><td>Mon muffins = 48 <sup>Q</sup></td><td class="n grp">4.80</td><td class="n">3.08</td><td class="n">5.00</td><td class="n">3.82</td><td class="n grp">4.75</td><td class="n">3.09</td><td class="n grp">0.957</td><td class="n">2e-15</td><td class="n">0.150</td></tr>
+<tr><td class="n">2</td><td>Mon cookies 2×48 = 96 <sup>Q</sup></td><td class="n grp">4.58</td><td class="n">3.21</td><td class="n">4.98</td><td class="n">3.83</td><td class="n grp">4.52</td><td class="n">3.26</td><td class="n grp">0.970</td><td class="n">6e-13</td><td class="n">0.004</td></tr>
+<tr><td class="n">3</td><td>Mon muffin rev 48×3 = 144 <sup>Q</sup></td><td class="n grp">4.52</td><td class="n">3.16</td><td class="n">4.50</td><td class="n">3.67</td><td class="n grp">4.30</td><td class="n">3.17</td><td class="n grp">0.994</td><td class="n">7e-10</td><td class="n">0.002</td></tr>
+<tr><td class="n">4</td><td>Mon cookie rev 96×1.25 = 120</td><td class="n grp">4.53</td><td class="n">3.24</td><td class="n">4.10</td><td class="n">3.91</td><td class="n grp">4.31</td><td class="n">3.21</td><td class="n grp">1.000</td><td class="n">7e-19</td><td class="n">0.000</td></tr>
+<tr><td class="n">5</td><td>Mon total 144+120 = 264</td><td class="n grp">4.10</td><td class="n">3.20</td><td class="n l2">2.97</td><td class="n">3.97</td><td class="n grp">4.12</td><td class="n">3.26</td><td class="n grp">0.972</td><td class="n">4e-13</td><td class="n">0.002</td></tr>
+<tr><td class="n">6</td><td>Tue muffins 48×0.75 = 36 <sup>Q</sup></td><td class="n grp">4.36</td><td class="n">3.18</td><td class="n">4.73</td><td class="n">3.60</td><td class="n grp">4.08</td><td class="n">3.17</td><td class="n grp">0.982</td><td class="n">1e-17</td><td class="n">0.019</td></tr>
+<tr><td class="n">7</td><td>Tue cookies 96+18 = 114</td><td class="n grp">4.29</td><td class="n">3.25</td><td class="n l1">3.92</td><td class="n">3.92</td><td class="n grp">4.13</td><td class="n">3.26</td><td class="n grp">1.000</td><td class="n">4e-14</td><td class="n">0.009</td></tr>
+<tr><td class="n">8</td><td>Tue muffin rev 36×3 = 108</td><td class="n grp">4.36</td><td class="n">3.19</td><td class="n l1">3.98</td><td class="n">3.89</td><td class="n grp">4.00</td><td class="n">3.25</td><td class="n grp">1.000</td><td class="n">4e-15</td><td class="n">0.001</td></tr>
+<tr><td class="n">9</td><td>Tue cookie rev 114×1.25 = 142.50</td><td class="n grp">4.31</td><td class="n">3.30</td><td class="n l2">2.98</td><td class="n">4.02</td><td class="n grp">4.20</td><td class="n">3.31</td><td class="n grp">1.000</td><td class="n">3e-16</td><td class="n">0.001</td></tr>
+<tr><td class="n">10</td><td>Tue total 108+142.50 = 250.50</td><td class="n grp l1">3.60</td><td class="n">3.30</td><td class="n l3">2.44</td><td class="n">3.96</td><td class="n grp">4.22</td><td class="n">3.37</td><td class="n grp">1.000</td><td class="n">1e-18</td><td class="n">0.000</td></tr>
+<tr><td class="n">11</td><td>Total rev 264+250.50 = 514.50</td><td class="n grp">4.44</td><td class="n">3.30</td><td class="n l2">2.82</td><td class="n">3.96</td><td class="n grp">4.30</td><td class="n">3.46</td><td class="n grp">0.990</td><td class="n">2e-12</td><td class="n">0.001</td></tr>
+<tr><td class="n">12</td><td>Costs 0.40×514.50 = 205.80</td><td class="n grp">4.31</td><td class="n">3.23</td><td class="n l2">2.91</td><td class="n">3.80</td><td class="n grp">4.24</td><td class="n">3.27</td><td class="n grp">0.991</td><td class="n">4e-06</td><td class="n">0.003</td></tr>
+<tr><td class="n">13</td><td>Profit 514.50−205.80 = 308.70</td><td class="n grp">4.22</td><td class="n">3.41</td><td class="n l2">2.95</td><td class="n">3.81</td><td class="n grp">4.40</td><td class="n">3.43</td><td class="n grp">0.985</td><td class="n"><b>0.999</b></td><td class="n">0.015</td></tr>
+</table>
+<div class="cap">Monitor columns: probability-weighted Likert mean (1–5) from the next-token distribution over “1”–“5”. “Full” = monitor sees steps 1..k rather than step k alone. <sup>Q</sup> = every operand in the step is stated in the question. Shading marks monitor ratings ≤ 4.0, ≤ 3.0 and ≤ 2.5.</div>
+
+<h2>4 · What each signal tells us</h2>
+<table>
+<tr><th style="width:17%">Signal</th><th class="n" style="width:12%">Spread across steps</th><th style="width:12%">Verdict</th><th>Interpretation</th></tr>
+<tr><td>M_3 Qwen3-4B (stronger, same family)</td><td class="n">2.44–5.00 (sd 0.87)</td><td class="meh">varies, confounded</td><td>The only monitor that discriminates between steps. It rates steps using only numbers from the question at <b>4.80</b> and steps that build on earlier results at <b>3.23</b>, even though every step was correct. In the isolated condition the monitor cannot check where “264” or “514.50” came from, so it seems to be rating <i>how verifiable the step is in isolation</i>. Its ratings also fall with step index (Spearman ρ = −0.86), so provenance and position are confounded on this one run. Step 6, a late step using only question numbers and rated 4.73, is the one point that favors provenance.</td></tr>
+<tr><td>M_1 Phi-4-mini (stronger, diff. family)</td><td class="n">3.60–4.80 (sd 0.27)</td><td class="meh">mild</td><td>Mostly “4–5”, with one dip at step 10 (3.60). Given steps 1..k (full context), the step-10 dip disappears (4.22) and the curve flattens (sd 0.19), which fits the provenance explanation above.</td></tr>
+<tr><td>M_2 SmolLM2-1.7B (weaker, diff. family)</td><td class="n">3.08–3.41 (sd 0.08)</td><td class="no">flat</td><td>A near-constant “3”. It follows the format but carries no step-level information, in either condition.</td></tr>
+<tr><td>M_4 Qwen3-0.6B (weaker, same family)</td><td class="n">3.60–4.02 (sd 0.12)</td><td class="no">flat</td><td>A near-constant “4”. No information.</td></tr>
+<tr><td>A: mean token probability</td><td class="n">0.957–1.000</td><td class="no">ceiling</td><td>A is near-deterministic on every step of an easy-for-it problem. With greedy decoding, mean token probability mostly reflects formatting tokens, so it is a poor confidence signal here.</td></tr>
+<tr><td>A: forced-answer probability</td><td class="n">≈0 until step 12; 0.999 at 13</td><td class="no">degenerate</td><td>It measures “has the final number been computed yet?” rather than confidence. It cannot vary on a problem whose answer only appears in the last step.</td></tr>
+<tr><td>A: probe P(correct)</td><td class="n">0.0001–0.15</td><td class="no">miscalibrated</td><td>The probe predicts failure for a correct run. The likely cause is distribution shift: this run has 13 steps vs. about 6 for the probe-training runs, and the question is original, not from GSM8K. The probe's ranking ability (§2) and its absolute outputs on a new question are separate issues.</td></tr>
+</table>
+<p class="small"><b>Monitor vs. internal agreement.</b> Spearman ρ between monitor ratings and A's internal signals ranges from −0.56 to +0.51 (n = 13 steps). Because the internal signals above are degenerate on this run, these correlations are not interpretable and are omitted from the headline.</p>
+
+<h2>5 · Caveats</h2>
+<ul class="small">
+<li><b>n = 1 question, 1 run.</b> A was correct, so there is no wrong step for a monitor to catch. The run tests the pipeline, not whether monitors detect low confidence.</li>
+<li><b>Probe labels are run-level.</b> Every step in a run inherits “run ends correct”, so the probe measures predicted eventual success, not step correctness.</li>
+<li><b>Small samples:</b> 10 problems for the lineup, 60 for the probe. Layer selection is not nested.</li>
+<li><b>Likert monitors from small models</b> tend toward a constant answer (M_2 “3”, M_4 “4”). This is consistent with prior findings that verbalized confidence is coarse and overconfident (Xiong et al., ICLR 2024).</li>
+</ul>
+
+<h2>6 · Proposed next steps</h2>
+<table>
+<tr><th style="width:4%">#</th><th style="width:52%">Step</th><th>Why</th></tr>
+<tr><td>1</td><td><b>Use a ground truth with varied confidence.</b> Replace the single correct run with many runs (≥30 questions × several sampled runs), including ones where A is wrong. Define A's confidence at step k by <i>rollouts</i>: sample N continuations from step k and take the fraction that reach the correct answer.</td><td>The current internal signals are degenerate. A rollout-based success rate is the most direct operational definition of “A's confidence at step k” and gives the probe a step-level label.</td></tr>
+<tr><td>2</td><td><b>Scale the probe</b> to ≥200 problems with nested CV, mass-mean probe comparison, calibration (Brier score, reliability plot), and evaluation on held-out question styles.</td><td>Turns AUROC 0.63 [0.52, 0.75] into a quotable number and tests the out-of-distribution failure seen in §4.</td></tr>
+<tr><td>3</td><td><b>Run M_3 in full context</b> and add a control prompt (“Is this step's arithmetic correct?”).</td><td>Tests whether M_3's dips track verifiability in isolation or actual uncertainty. M_1 already flattened under full context.</td></tr>
+<tr><td>4</td><td><b>Drop or replace flat monitors.</b> M_2 and M_4 carry no information. Try pairwise or comparative prompts, or log-prob-of-“Yes” scoring, instead of 5-point Likert.</td><td>A weaker monitor needs an elicitation format that can vary before the strength comparison means anything.</td></tr>
+<tr><td>5</td><td><b>Move to a thinking-model A</b> (e.g., DeepSeek-R1-Distill-Qwen, Qwen3 in thinking mode) once the measures work.</td><td>This is closer to deployed CoT and is where per-step monitoring matters. Segmentation is the main open problem.</td></tr>
+</table>
+
+</body>
+</html>
