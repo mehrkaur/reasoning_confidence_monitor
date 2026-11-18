@@ -1,0 +1,6 @@
+role,model,params_B,acc,acc_ci95,sec,diff_vs_A,diff_ci95,ordering_holds,ordering_clear
+A,Qwen/Qwen3-1.7B,1.72,0.64,"[0.58, 0.70]",75,,,,
+M_1,microsoft/Phi-4-mini-instruct,3.84,0.816,"[0.77, 0.86]",58,0.176,"[0.12, 0.24]",True,True
+M_2,HuggingFaceTB/SmolLM2-1.7B-Instruct,1.71,0.304,"[0.25, 0.36]",51,-0.336,"[-0.41, -0.27]",True,True
+M_3,Qwen/Qwen3-4B,4.02,0.812,"[0.76, 0.86]",60,0.172,"[0.10, 0.24]",True,True
+M_4,Qwen/Qwen3-0.6B,0.6,0.34,"[0.28, 0.40]",48,-0.3,"[-0.36, -0.23]",True,True

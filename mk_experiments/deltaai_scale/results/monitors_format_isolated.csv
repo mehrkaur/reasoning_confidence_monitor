@@ -1,0 +1,5 @@
+role,model,full_context,mean_digit_mass,min_digit_mass,choice_1,choice_2,choice_3,choice_4,choice_5,mean_weighted,sd_weighted_all,mean_sd_weighted_within_run
+M_1,Phi-4-mini-instruct,False,0.998,0.989,0.094,0.001,0.002,0.328,0.574,4.088,0.671,0.551
+M_2,SmolLM2-1.7B-Instruct,False,0.996,0.989,0.0,0.006,0.994,0.0,0.0,3.055,0.094,0.06
+M_3,Qwen3-4B,False,1.0,1.0,0.004,0.113,0.235,0.326,0.322,3.859,0.955,0.832
+M_4,Qwen3-0.6B,False,1.0,0.998,0.0,0.0,0.066,0.933,0.001,3.777,0.164,0.136

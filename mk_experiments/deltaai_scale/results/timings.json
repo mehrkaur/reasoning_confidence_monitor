@@ -1,0 +1,14 @@
+{
+ "lineup": 293.5,
+ "A_runs": 602.4,
+ "probe": 221.7,
+ "auroc_internal": 60.7,
+ "monitor_M_1_iso": 52.8,
+ "monitor_M_2_iso": 35.6,
+ "monitor_M_3_iso": 64.9,
+ "monitor_M_4_iso": 22.3,
+ "monitor_analysis_iso": 77.4,
+ "monitor_M_1_full": 70.7,
+ "monitor_M_2_full": 48.0,
+ "monitor_analysis_full": 39.2
+}

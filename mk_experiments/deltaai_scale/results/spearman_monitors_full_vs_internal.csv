@@ -1,0 +1,11 @@
+monitor,internal,pooled_rho,within_run_rho,n_runs_within
+M_1_full,mean_prob,-0.021,-0.082,1763
+M_1_full,forced_answer_prob,-0.021,-0.086,1763
+M_1_full,probe_p_correct,0.237,0.022,1763
+M_1_full,n_tokens,0.044,-0.034,1761
+M_1_full,step,-0.313,-0.242,1763
+M_2_full,mean_prob,0.104,0.117,1763
+M_2_full,forced_answer_prob,0.36,0.48,1763
+M_2_full,probe_p_correct,0.062,0.043,1763
+M_2_full,n_tokens,0.217,0.121,1761
+M_2_full,step,0.514,0.65,1763

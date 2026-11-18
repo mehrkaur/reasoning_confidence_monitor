@@ -96,3 +96,18 @@ Then scale up.
   - Did the forced-answer measure act as an "answer computed yet" signal?
   - Did only M_3 vary?
 - **Still TODO:** update DESIGN.md.
+
+## Update 2026-11-17 (evening): DeltaAI n2000 run finished
+- **Jobs:** both ran on gh057 and started 18:31 CST.
+  - 3621510: smoke test, 40 questions
+  - 3621511: main run, `N_TRAIN=2000`, `LINEUP_N=250`. It finished at 18:58, so 27 min wall time (see `deltaai_scale/results/timings.json`).
+- **Copied back:**
+  - `deltaai_scale/results/`
+  - `deltaai_scale/logs/`
+  - the executed notebook, which now replaces `deltaai_scale/cot_confidence_scaled.ipynb`
+- **Careful:** rerunning `make_nb.py` overwrites the executed notebook with an unrun one. The unrun template is in git history (commit d90b960).
+- **Headline numbers:**
+  - Lineup orderings all hold clearly. A = 0.64 on 250 test questions; M_1 0.82, M_2 0.30, M_3 0.81, M_4 0.34.
+  - A was correct on 1419 of 2000 train questions (71%), with 11,127 steps in total.
+  - Probe nested-CV AUROC is 0.747 [0.73, 0.76]. The baselines score 0.51–0.59.
+- **Next step:** analyze the results against the T4 findings, and update DESIGN.md.
