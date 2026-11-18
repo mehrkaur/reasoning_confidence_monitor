@@ -111,3 +111,9 @@ Then scale up.
   - A was correct on 1419 of 2000 train questions (71%), with 11,127 steps in total.
   - Probe nested-CV AUROC is 0.747 [0.73, 0.76]. The baselines score 0.51–0.59.
 - **Next step:** analyze the results against the T4 findings, and update DESIGN.md.
+- **Findings report (2026-11-17):** `deltaai_scale/results/scaled_summary_n2000.{html,pdf}` and `fig_summary_auroc_by_step.png`. Same format as the T4 report.
+  - **Probe** is the strongest signal: nested AUROC 0.75. It is already 0.69 at step 1, so it is largely run-level, and reaches 0.82 at the last step.
+  - **M_1 with full context** reaches 0.77. Every isolated monitor is at chance, and their ratings track step position.
+  - **Forced-answer** is informative only at the last step (0.73). **Mean token prob** sits at its ceiling and is weak.
+  - **Within-run agreement** between signals is ≈0.
+  - **Next:** step-level labels (rollouts), a difficulty control, and checking M_1-full against its own solving ability.

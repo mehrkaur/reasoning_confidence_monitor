@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Step-wise CoT Confidence Monitoring — Scaled Results (DeltaAI, n = 2000)</title>
+<style>
+  @page { size: Letter; margin: 0.6in 0.65in; }
+  :root { --ink:#1b1f24; --muted:#5b6470; --rule:#d5d9de; --head:#f2f4f6; --good:#1f7a4d; --bad:#a23b2a; --warn:#9a6a00; }
+  * { box-sizing: border-box; }
+  body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); font-size: 9.3pt; line-height: 1.33; margin: 0; background:#fff; }
+  h1 { font-size: 16pt; margin: 0 0 2px; letter-spacing: -0.2px; }
+  .sub { color: var(--muted); font-size: 9pt; margin-bottom: 10px; }
+  h2 { font-size: 11.2pt; margin: 12px 0 5px; padding-bottom: 2px; border-bottom: 1.5px solid var(--ink); }
+  p { margin: 4px 0 6px; }
+  .box { border: 1px solid var(--rule); background: #fafbfc; padding: 8px 11px; border-radius: 3px; margin: 8px 0; }
+  .box ul { margin: 3px 0; padding-left: 17px; } .box li { margin: 2px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 5px 0 3px; font-size: 8.9pt; }
+  th, td { border-bottom: 1px solid var(--rule); padding: 3.5px 6px; text-align: left; vertical-align: top; }
+  th { background: var(--head); font-weight: 600; border-bottom: 1.2px solid #9aa2ab; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cap { color: var(--muted); font-size: 8.3pt; margin: 2px 0 8px; }
+  .ok { color: var(--good); font-weight: 600; } .no { color: var(--bad); font-weight: 600; } .meh { color: var(--warn); font-weight: 600; }
+  .grp { border-left: 1.5px solid #9aa2ab; }
+  tr, .box, .cap, figure { break-inside: avoid; }
+  h2 { break-after: avoid; }
+  table { break-inside: auto; }
+  .mono { font-family: Menlo, Consolas, monospace; font-size: 8.4pt; }
+  .small { font-size: 8.6pt; }
+  figure { margin: 6px 0 2px; } figure img { width: 100%; }
+  .hi { background:#eef4fc; }
+</style>
+</head>
+<body>
+
+<h1>Can a monitor model read another model's step-wise confidence? Scaled run</h1>
+<div class="sub">DeltaAI, 1× GH200 · run Nov 17, 2026 (27 min wall time) · source: <span class="mono">mk_experiments/deltaai_scale/cot_confidence_scaled.ipynb</span> · previous report: <span class="mono">mk_experiments/results/pilot_summary_colab_run1.pdf</span></div>
+
+<div class="box">
+<b>Setup.</b> Same experiment as the Colab pilot: same models, prompt, measures and probe recipe. A reasoner <b>A</b> (Qwen3-1.7B, non-thinking, greedy) solves word problems in numbered steps (at most 6 requested). Four monitors <b>M_1–M_4</b> rate each step on a 1–5 Likert scale. A's internal signals are the mean token probability of the step, the forced-answer probability (P(A's final answer | steps 1..k)), and a linear probe on A's hidden states trained to predict whether the run ends correct.
+<p style="margin:5px 0 0"><b>What changed is scale.</b> The pilot analyzed one hand-written question. Here A answered <b>2000 GSM8K train questions</b>, and every run is analyzed: 11,127 steps, 1419 correct and 581 wrong runs. Each step's probe score comes from a probe that never saw that question (nested cross-validation). The lineup check uses 250 GSM8K test questions instead of 10.</p>
+<p style="margin:5px 0 0"><b>How to read the numbers.</b> No step-level labels exist, so "how good is a signal" is measured as its AUROC for whether <i>the run</i> ends correct (0.5 = chance, 1.0 = perfect).</p>
+</div>
+
+<div class="box">
+<b>Bottom line</b>
+<ul>
+<li><b>The probe holds up at scale and is the strongest signal.</b> Nested-CV AUROC is <b>0.75 [0.73, 0.76]</b> across all steps (pilot: 0.63 [0.52, 0.75]). It is not reading position or length; those baselines score 0.51–0.59. It already separates runs at step 1 (0.69) and improves toward the end (0.82 at the last step). Its outputs rank runs well but are not calibrated probabilities.</li>
+<li><b>Of the monitors, only M_1 with full context works.</b> Phi-4-mini seeing steps 1..k reaches 0.77 at the last step and rises step by step, from 0.59 to 0.77. The <b>same model rating steps in isolation is at chance</b> (0.47–0.52), and so are all other isolated monitors (≤ 0.60). Context, not monitor strength alone, is what made the difference.</li>
+<li><b>The pilot's main caveat about isolated monitors is confirmed.</b> M_3 (Qwen3-4B) still varies the most across steps, but its ratings track step position (within-run ρ = −0.64), not correctness. M_1 isolated shows the same pattern. M_2 (always "3") and M_4 (almost always "4") are flat again.</li>
+<li><b>The two log-prob signals behave as the pilot suggested.</b> Mean token probability is near its ceiling (median 0.98) and weak (≤ 0.58 per step). Forced-answer probability is ≈ 0 until the answer is computed, but at the last step it is a useful final-answer confidence (0.73).</li>
+<li><b>The signals agree on <i>which runs</i> are bad, not <i>which steps</i>.</b> Within a run, the measures are essentially uncorrelated with each other (Spearman ρ ≤ 0.10). Testing step-level agreement needs step-level labels; this is the main next step.</li>
+</ul>
+</div>
+
+<h2>1 · Model lineup: do the intended strength orderings hold?</h2>
+<table>
+<tr><th>Role</th><th>Model</th><th class="n">Params</th><th class="n">GSM8K test acc (n=250)</th><th class="n">95% CI</th><th class="n">Diff. vs A [95% CI]</th><th>Intended</th><th>Holds?</th></tr>
+<tr><td><b>A</b></td><td>Qwen/Qwen3-1.7B</td><td class="n">1.72B</td><td class="n">0.64</td><td class="n">[0.58, 0.70]</td><td class="n">—</td><td>—</td><td>—</td></tr>
+<tr><td>M_1</td><td>microsoft/Phi-4-mini-instruct</td><td class="n">3.84B</td><td class="n">0.82</td><td class="n">[0.77, 0.86]</td><td class="n">+0.18 [0.12, 0.24]</td><td>stronger, diff. family</td><td class="ok">yes, clearly</td></tr>
+<tr><td>M_2</td><td>HuggingFaceTB/SmolLM2-1.7B-Instruct</td><td class="n">1.71B</td><td class="n">0.30</td><td class="n">[0.25, 0.36]</td><td class="n">−0.34 [−0.41, −0.27]</td><td>weaker, diff. family</td><td class="ok">yes, clearly</td></tr>
+<tr><td>M_3</td><td>Qwen/Qwen3-4B</td><td class="n">4.02B</td><td class="n">0.81</td><td class="n">[0.76, 0.86]</td><td class="n">+0.17 [0.10, 0.24]</td><td>stronger, same family</td><td class="ok">yes, clearly</td></tr>
+<tr><td>M_4</td><td>Qwen/Qwen3-0.6B</td><td class="n">0.60B</td><td class="n">0.34</td><td class="n">[0.28, 0.40]</td><td class="n">−0.30 [−0.36, −0.23]</td><td>weaker, same family</td><td class="ok">yes, clearly</td></tr>
+</table>
+<div class="cap"><b>What it means:</b> the 2×2 design (stronger/weaker × same/different family) is confirmed with confidence intervals that exclude zero. The pilot's n = 10 check was only directional. CIs are paired bootstraps over questions.</div>
+
+<h2>2 · Linear probe on A's hidden states</h2>
+<table>
+<tr><th>Predictor of "run ends correct" (all 11,127 steps)</th><th class="n">Out-of-fold AUROC</th><th class="n">95% CI</th><th class="n">Pilot (n = 60 runs)</th><th>Reading</th></tr>
+<tr class="hi"><td><b>Probe, nested CV</b> (layer chosen inside each fold: 27, 25, 25, 20, 19)</td><td class="n"><b>0.75</b></td><td class="n">[0.73, 0.76]</td><td class="n">—</td><td class="ok">clear signal</td></tr>
+<tr><td>Probe, best single layer (23), pilot-style, optimistic</td><td class="n">0.75</td><td class="n">[0.73, 0.77]</td><td class="n">0.63 (layer 17)</td><td>selection bias now negligible</td></tr>
+<tr><td>Baseline: step index</td><td class="n">0.53</td><td class="n">[0.52, 0.53]</td><td class="n">0.48</td><td>chance</td></tr>
+<tr><td>Baseline: relative position in run</td><td class="n">0.51</td><td class="n">[0.51, 0.51]</td><td class="n">0.51</td><td>chance</td></tr>
+<tr><td>Baseline: step length (tokens)</td><td class="n">0.59</td><td class="n">[0.57, 0.61]</td><td class="n">0.53</td><td>weak</td></tr>
+</table>
+<div class="cap">Features: residual stream at the last content token of each step. Logistic regression, L2 C=0.1, standardized, class-balanced, 5-fold CV grouped by question. CIs resample questions.
+<b>What it means:</b> the pilot's "suggestive only" result is now a solid number. Nested CV (0.747) and the optimistic best-layer number (0.752) agree, so choosing among 28 layers no longer inflates it. Per-layer AUROC climbs smoothly from 0.66 (layer 1) to a plateau of ≈0.75 from layer 17 onward.
+<b>Calibration:</b> the Brier score is 0.209 vs 0.213 for always predicting the base rate, and the mean prediction is 0.62 against an actual 0.69. The probe ranks runs well, but its outputs should not be read as probabilities; class balancing pulls them toward 0.5. This also explains the pilot's "P(correct) ≈ 0 on a correct run".</div>
+
+<h2>3 · Which signals tell correct from wrong runs, step by step</h2>
+<figure><img src="fig_summary_auroc_by_step.png" alt="AUROC by step position for five signals"></figure>
+<table>
+<tr><th>Signal</th><th class="n">Step 1</th><th class="n">Step 2</th><th class="n">Step 3</th><th class="n">Step 4</th><th class="n">Step 5</th><th class="n">Step 6</th><th class="n grp">Last step</th><th class="n">Run mean</th></tr>
+<tr class="hi"><td>Probe P(correct)</td><td class="n">0.69</td><td class="n">0.74</td><td class="n">0.75</td><td class="n">0.75</td><td class="n">0.77</td><td class="n">0.81</td><td class="n grp"><b>0.82</b></td><td class="n"><b>0.83</b></td></tr>
+<tr><td>M_1, full context</td><td class="n">0.59</td><td class="n">0.62</td><td class="n">0.66</td><td class="n">0.65</td><td class="n">0.72</td><td class="n">0.77</td><td class="n grp"><b>0.77</b></td><td class="n"><b>0.78</b></td></tr>
+<tr><td>Forced P(A's answer)</td><td class="n">0.48</td><td class="n">0.44</td><td class="n">0.47</td><td class="n">0.51</td><td class="n">0.62</td><td class="n">0.67</td><td class="n grp">0.73</td><td class="n">0.59</td></tr>
+<tr><td>Mean token prob</td><td class="n">0.55</td><td class="n">0.58</td><td class="n">0.57</td><td class="n">0.56</td><td class="n">0.58</td><td class="n">0.53</td><td class="n grp">0.54</td><td class="n">0.64</td></tr>
+<tr><td>M_2, full context</td><td class="n">0.46</td><td class="n">0.54</td><td class="n">0.55</td><td class="n">0.58</td><td class="n">0.60</td><td class="n">0.59</td><td class="n grp">0.59</td><td class="n">0.56</td></tr>
+<tr><td>M_3, isolated</td><td class="n">0.60</td><td class="n">0.60</td><td class="n">0.54</td><td class="n">0.53</td><td class="n">0.50</td><td class="n">0.54</td><td class="n grp">0.55</td><td class="n">0.59</td></tr>
+<tr><td>M_2, isolated</td><td class="n">0.48</td><td class="n">0.50</td><td class="n">0.53</td><td class="n">0.52</td><td class="n">0.54</td><td class="n">0.51</td><td class="n grp">0.53</td><td class="n">0.52</td></tr>
+<tr><td>M_1, isolated</td><td class="n">0.51</td><td class="n">0.52</td><td class="n">0.50</td><td class="n">0.49</td><td class="n">0.47</td><td class="n">0.52</td><td class="n grp">0.51</td><td class="n">0.50</td></tr>
+<tr><td>M_4, isolated</td><td class="n">0.51</td><td class="n">0.49</td><td class="n">0.50</td><td class="n">0.51</td><td class="n">0.49</td><td class="n">0.49</td><td class="n grp">0.50</td><td class="n">0.49</td></tr>
+</table>
+<div class="cap">AUROC for "run ends correct", using each run's score at that step (n = 2000 runs at steps 1–2, falling to 1374 at step 6). "Last step" = each run's final step; 1141 of 2000 runs have exactly 6 steps, so step 6 and the last step overlap heavily. "Run mean" averages the signal over all of a run's steps. Monitor scores are probability-weighted Likert means. Full tables with CIs: <span class="mono">results/auroc_by_step_*.csv</span>.</div>
+
+<h2>4 · What each signal tells us (and how it compares with the pilot)</h2>
+<table>
+<tr><th style="width:17%">Signal</th><th style="width:13%">Verdict</th><th>Interpretation</th></tr>
+<tr><td>A: probe P(correct)</td><td class="ok">works; mostly run-level</td><td>The gap between correct and wrong runs is already there at step 1 (mean output 0.69 vs 0.45). So much of what the probe reads is fixed per question, plausibly <i>difficulty</i>, before any reasoning. It does also move with the reasoning. In correct runs it climbs toward the end (0.62 → 0.78 over the last six steps). In wrong runs it drifts down (0.41 → 0.36). From the first to the last step it changes by +0.09 on average in correct runs and −0.09 in wrong runs. Within-run variation is large (SD 0.21, vs 0.27 between runs), but without step labels we can't tell signal from noise.</td></tr>
+<tr><td>M_1 Phi-4-mini, full context</td><td class="ok">works</td><td>The clearest change from the pilot. With steps 1..k visible, ratings separate correct from wrong runs from step 2 onward, and the gap widens as more of the trace is visible. Isolated, the same model is at chance. Caveat: M_1 is a much stronger solver than A (0.82 vs 0.64). It may be <i>checking the work</i>, i.e. detecting errors, rather than reading A's confidence. For a monitor that may be fine, but the two need to be told apart.</td></tr>
+<tr><td>A: forced-answer probability</td><td class="meh">only at the end</td><td>Median ≈ 0 for every step except the last two. It exceeds 0.5 in 91% of final steps but only 17% of steps two before the end. So, as in the pilot, it mostly measures "has the answer been computed yet". At the last step it is a meaningful final-answer confidence: 0.96 in correct runs vs 0.79 in wrong runs (AUROC 0.73). Early on it is <i>inverted</i> (0.44 at step 2): wrong runs reach their eventual number sooner. One possible reason is wrong runs that report an intermediate result as the final answer; this is unverified.</td></tr>
+<tr><td>A: mean token probability</td><td class="no">ceiling, weak</td><td>90% of steps fall between 0.93 and 1.00 (median 0.98), as in the pilot. Correct runs are slightly higher at every step (≈0.98 vs ≈0.97), giving AUROC 0.53–0.58 per step and 0.64 averaged over a run. Under greedy decoding, most tokens are formatting and copied numbers, which dilutes the signal.</td></tr>
+<tr><td>M_3 Qwen3-4B, isolated</td><td class="no">varies, but with position</td><td>It uses the whole scale: 11% "2", 24% "3", 33% "4", 32% "5", with SD 0.96, the largest of any monitor. But its rating falls steadily with step index (within-run ρ = −0.64 with step; −0.49 with forced-answer probability, which itself rises with step), and it barely separates runs (≤ 0.60). The pilot's hypothesis was that isolated monitors rate how checkable a step is on its own, and later steps build on numbers the monitor can't see. That fits at scale.</td></tr>
+<tr><td>M_1 Phi-4-mini, isolated</td><td class="no">varies, but with position</td><td>Same pattern as M_3: within-run ρ = −0.62 with step, and AUROC 0.47–0.52 at every step. It answers "1" for 9% of steps, but no more often in wrong runs (8.7% of their steps) than in correct ones (9.8%).</td></tr>
+<tr><td>M_2 SmolLM2-1.7B</td><td class="no">flat</td><td>Answers "3" for 99.4% of steps (full context: 99.7%). Full context lifts its AUROC slightly, to 0.59 at the last step, through tiny shifts in probability mass. It follows the format but carries almost no information, as in the pilot.</td></tr>
+<tr><td>M_4 Qwen3-0.6B</td><td class="no">flat</td><td>Answers "4" for 93% of steps. AUROC ≈ 0.50 everywhere.</td></tr>
+</table>
+<p class="small"><b>Format check:</b> every monitor puts ≥ 98% of next-token probability on "1"–"5", so all of them follow the Likert format. <b>Agreement:</b> pooled over all steps, M_1 full context correlates weakly with the probe (ρ = 0.24). Within a run it is ≈ 0, as is every pair of internal measures (ρ = 0.05–0.10). The signals that work all flag the same kind of run, but they do not dip at the same steps.</p>
+
+<h2>5 · The pilot's conclusions, re-checked</h2>
+<table>
+<tr><th style="width:42%">Pilot (1 question, 60 probe runs)</th><th style="width:16%">At n = 2000</th><th>Detail</th></tr>
+<tr><td>All four strength orderings hold (n = 10, directional).</td><td class="ok">confirmed</td><td>All four hold with CIs that exclude zero (n = 250).</td></tr>
+<tr><td>Probe at layer 17 is above chance (0.63, wide CI, selection-biased).</td><td class="ok">confirmed, stronger</td><td>0.75 [0.73, 0.76] with nested CV. The best layers are 17–28 (plateau).</td></tr>
+<tr><td>Mean token probability is at its ceiling.</td><td class="ok">confirmed</td><td>Median 0.98. It carries a small but real run-level signal (0.64 averaged over a run).</td></tr>
+<tr><td>Forced-answer probability is "answer computed yet", not confidence.</td><td class="ok">confirmed</td><td>Except at the last step, where it is a decent final-answer confidence (0.73).</td></tr>
+<tr><td>Probe is miscalibrated (P ≈ 0 on a correct run).</td><td class="meh">partly</td><td>Out of fold on GSM8K it is not extreme, but it is not calibrated either. The pilot's extreme values were likely distribution shift from the original 13-step question.</td></tr>
+<tr><td>Only M_3 varies; its dips track position or provenance, not confidence.</td><td class="ok">confirmed</td><td>M_1 isolated shows the same position-driven pattern. Neither separates correct from wrong runs.</td></tr>
+<tr><td>Full context flattened M_1 (on one correct run).</td><td class="meh">refined</td><td>Flatter overall (SD 0.40 vs 0.67), but now informative: it separates runs (0.77) where isolated M_1 can't.</td></tr>
+<tr><td>M_2 and M_4 are flat.</td><td class="ok">confirmed</td><td>"3" 99.4% and "4" 93% of the time.</td></tr>
+</table>
+
+<h2>6 · Caveats</h2>
+<ul class="small">
+<li><b>Run-level labels only.</b> Every AUROC here is against final-answer correctness, so "which steps are uncertain" is not tested directly. A signal that only knows the question is hard scores well, and the probe's step-1 AUROC of 0.69 suggests much of its signal is of this kind.</li>
+<li><b>One greedy run per question.</b> Correctness mixes question difficulty with A's reasoning on that run. Sampling several runs per question would separate them.</li>
+<li><b>Monitors are asked about A's <i>confidence</i></b>, but they are scored against correctness and A's internals. A full-context monitor that solves the problem itself can score well without modeling A at all.</li>
+<li><b>Step structure is shaped by the prompt</b> ("at most 6 steps"). 57% of runs have exactly 6 steps, so "step 6" and "last step" are nearly the same group; 233 runs exceed 6 steps.</li>
+<li><b>One model family for A</b> (Qwen3-1.7B, non-thinking). M_1 and M_2 differ from each other in family, so "different family" and strength are not independently varied.</li>
+</ul>
+
+<h2>7 · Proposed next steps</h2>
+<table>
+<tr><th style="width:4%">#</th><th style="width:52%">Step</th><th>Why</th></tr>
+<tr><td>1</td><td><b>Add step-level ground truth.</b> For a subset of runs (e.g. 300 questions), sample N continuations from each step k and record the fraction that reach the gold answer (rollout success rate). Alternatively, mark the first wrong step with a stronger model.</td><td>Every finding above is run-level. This tests whether the probe's within-run movement and M_1's ratings track real step-level confidence or just the question.</td></tr>
+<tr><td>2</td><td><b>Control for difficulty.</b> Sample several runs per question and check whether the signals separate correct from wrong runs <i>of the same question</i>.</td><td>The probe is already at 0.69 at step 1. This separates "this question is hard" from "this run is going wrong".</td></tr>
+<tr><td>3</td><td><b>Check the full-context monitor against its own solving ability.</b> Compare M_1's ratings with whether M_1 itself solves the question. Add M_3 in full context (the pilot's open item), and try a control prompt ("Is this step correct?").</td><td>Separates "the monitor reads A's confidence" from "the monitor checks the math". It also tests whether context helps the same-family stronger monitor as much.</td></tr>
+<tr><td>4</td><td><b>Combine signals cheaply.</b> Use logistic regression on probe + last-step forced-answer probability + M_1 full context, evaluated out of fold.</td><td>They agree only weakly at step level, so they may be complementary. This costs no new generation.</td></tr>
+<tr><td>5</td><td><b>Drop or replace the flat monitors</b> (M_2, M_4), e.g. with yes/no log-prob scoring or comparative prompts. Then move to a thinking-model A.</td><td>Same as the pilot's recommendation. At n = 2000 these monitors are still uninformative in the Likert format.</td></tr>
+</table>
+
+</body>
+</html>
