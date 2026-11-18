@@ -1,0 +1,644 @@
+PyTorch conda environment for use with DeltaAI (CUDA 12.9)
+
+Includes: jupyter, jupyterlab, matplotlib, pandas, scipy,
+          scikit-learn, nvitop, mpi4py, tensorboard, wandb
+
+Quick start (on compute node):
+  module load python/miniforge3_pytorch/2.10.0
+  conda activate base
+  python -c "import torch; print(torch.cuda.is_available())"
+
+For Jupyter notebook support (Open OnDemand):
+  setup-kernel
+
+job 3621510 on gh057.hsn.cm.delta.internal.ncsa.edu | TAG=smoke N_TRAIN=40 LINEUP_N=16 | Tue Nov 17 06:31:13 PM CST 2026
+name, memory.total [MiB]
+NVIDIA GH200 120GB, 97871 MiB
+torch 2.10.0+cu129 NVIDIA GH200 120GB
+gpu-bind: usable_gres=0x1; bit_alloc=0x1; local_inx=1; global_list=0; local_list=0
+Input Notebook:  /work/nvme/bftu/mkaur2/cot_scale/cot_confidence_scaled.ipynb
+Output Notebook: /work/nvme/bftu/mkaur2/cot_scale/runs/smoke/cot_confidence_scaled_smoke.ipynb
+Working directory: /work/nvme/bftu/mkaur2/cot_scale/runs/smoke
+Executing notebook with kernel: python3
+Executing Cell 1---------------------------------------
+Ending Cell 1------------------------------------------
+Executing Cell 2---------------------------------------
+Ending Cell 2------------------------------------------
+Executing Cell 3---------------------------------------
+Ending Cell 3------------------------------------------
+Executing Cell 4---------------------------------------
+Ending Cell 4------------------------------------------
+Executing Cell 5---------------------------------------
+Ending Cell 5------------------------------------------
+Executing Cell 6---------------------------------------
+18:31:31 device cuda | dtype torch.bfloat16 | torch 2.10.0+cu129 | NVIDIA GH200 120GB | N_TRAIN 40 | LINEUP_N 16 | N_JOBS 32 | HF_HUB_OFFLINE=1
+
+Ending Cell 6------------------------------------------
+Executing Cell 7---------------------------------------
+Ending Cell 7------------------------------------------
+Executing Cell 8---------------------------------------
+18:31:31 lineup: A Qwen/Qwen3-1.7B
+
+Loading weights:   0%|          | 0/311 [00:00<?, ?it/s]
+18:31:54   A acc 0.625 (22s)
+
+18:31:54 lineup: M_1 microsoft/Phi-4-mini-instruct
+
+[transformers] This model config has set a `rope_parameters['original_max_position_embeddings']` field, to be used together with `max_position_embeddings` to determine a scaling factor. Please set the `factor` field of `rope_parameters`with this ratio instead -- we recommend the use of this field over `original_max_position_embeddings`, as it is compatible with most model architectures.
+
+Loading weights:   0%|          | 0/194 [00:00<?, ?it/s]
+18:32:08   M_1 acc 0.812 (14s)
+
+18:32:08 lineup: M_2 HuggingFaceTB/SmolLM2-1.7B-Instruct
+
+Loading weights:   0%|          | 0/218 [00:00<?, ?it/s]
+18:32:24   M_2 acc 0.375 (16s)
+
+18:32:24 lineup: M_3 Qwen/Qwen3-4B
+
+Loading weights:   0%|          | 0/398 [00:00<?, ?it/s]
+18:32:41   M_3 acc 0.812 (17s)
+
+18:32:41 lineup: M_4 Qwen/Qwen3-0.6B
+
+Loading weights:   0%|          | 0/311 [00:00<?, ?it/s]
+18:32:56   M_4 acc 0.438 (15s)
+
+⚠️ Ordering not clear for: M_1 (Phi-4-mini-instruct), M_2 (SmolLM2-1.7B-Instruct), M_3 (Qwen3-4B), M_4 (Qwen3-0.6B)
+
+  role                                model  params_B    acc      acc_ci95  \
+0    A                      Qwen/Qwen3-1.7B      1.72  0.625  [0.38, 0.88]   
+1  M_1        microsoft/Phi-4-mini-instruct      3.84  0.812  [0.62, 1.00]   
+2  M_2  HuggingFaceTB/SmolLM2-1.7B-Instruct      1.71  0.375  [0.19, 0.62]   
+3  M_3                        Qwen/Qwen3-4B      4.02  0.812  [0.62, 1.00]   
+4  M_4                      Qwen/Qwen3-0.6B      0.60  0.438  [0.19, 0.69]   
+
+   sec  diff_vs_A      diff_ci95 ordering_holds ordering_clear  
+0   22        NaN            NaN            NaN            NaN  
+1   14      0.188   [0.00, 0.38]           True          False  
+2   16     -0.250  [-0.56, 0.06]           True          False  
+3   17      0.188  [-0.06, 0.44]           True          False  
+4   15     -0.188  [-0.44, 0.06]           True          False  
+Ending Cell 8------------------------------------------
+Executing Cell 9---------------------------------------
+Ending Cell 9------------------------------------------
+Executing Cell 10--------------------------------------
+Ending Cell 10-----------------------------------------
+Executing Cell 11--------------------------------------
+18:32:56 A runs: 1 chunks, 1 to compute
+
+Loading weights:   0%|          | 0/311 [00:00<?, ?it/s]
+18:33:15   chunk 0: 40 questions, generation 13s, total 18s, acc 0.650
+
+Ending Cell 11-----------------------------------------
+Executing Cell 12--------------------------------------
+                                                  value
+questions                                         40.00
+A_accuracy                                         0.65
+runs_with_steps                                   40.00
+runs_without_steps (excluded)                      0.00
+correct_runs                                      26.00
+wrong_runs                                        14.00
+runs_without_Step_markers (blank-line fallback)    0.00
+runs_with_more_than_6_steps                        2.00
+total_steps                                      220.00
+steps_per_run_median                               6.00
+steps_per_run_max                                  9.00
+steps per run: {2: 1, 3: 5, 4: 1, 5: 4, 6: 27, 8: 1, 9: 1}
+
+Example wrong run (question 3843, gold 2, A answered 8):
+Step 1: Nancy bought a pie and sliced it into 8 pieces.  
+Step 2: She gave 1/2 of the pie to Joe and Darcy.  
+Step 3: 1/2 of 8 slices is $ \frac{1}{2} \times 8 = 4 $ slices.  
+Step 4: She gave 1/4 of the pie to Carl.  
+Step 5: 1/4 of 8 slices is $ \frac{1}{4} \times 8 = 2 $ slices.  
+Step 6: Total slices given away is $ 4 + 2 = 6 $ slices.  
+Final Answer: 8 - 6 = 2 slices were left.
+
+Ending Cell 12-----------------------------------------
+Executing Cell 13--------------------------------------
+Ending Cell 13-----------------------------------------
+Executing Cell 14--------------------------------------
+Ending Cell 14-----------------------------------------
+Executing Cell 15--------------------------------------
+                    count      mean       std     min       25%       50%  \
+run_id              220.0  3865.218  1935.149  24.000  2527.000  4120.000   
+step                220.0     3.414     1.797   1.000     2.000     3.000   
+n_steps             220.0     5.827     1.189   2.000     6.000     6.000   
+rel_pos             220.0     0.591     0.285   0.111     0.333     0.612   
+from_end            220.0    -2.414     1.797  -8.000    -4.000    -2.000   
+n_tokens            220.0    26.782    14.763   4.000    15.000    23.000   
+mean_prob           220.0     0.978     0.021   0.855     0.968     0.982   
+geo_mean_prob       220.0     0.974     0.026   0.815     0.962     0.980   
+forced_answer_prob  220.0     0.323     0.456   0.000     0.000     0.000   
+forced_gold_prob    220.0     0.201     0.393   0.000     0.000     0.000   
+correct             220.0     0.627     0.485   0.000     0.000     1.000   
+step_cap            220.0     3.395     1.752   1.000     2.000     3.000   
+from_end_cap        220.0    -2.395     1.752  -6.000    -4.000    -2.000   
+rel_bin             220.0     0.565     0.292   0.100     0.300     0.600   
+
+                         75%     max  
+run_id              5531.000  6924.0  
+step                   5.000     9.0  
+n_steps                6.000     9.0  
+rel_pos                0.833     1.0  
+from_end              -1.000     0.0  
+n_tokens              36.000    74.0  
+mean_prob              0.994     1.0  
+geo_mean_prob          0.994     1.0  
+forced_answer_prob     1.000     1.0  
+forced_gold_prob       0.001     1.0  
+correct                1.000     1.0  
+step_cap               5.000     7.0  
+from_end_cap          -1.000     0.0  
+rel_bin                0.900     0.9  
+Ending Cell 15-----------------------------------------
+Executing Cell 16--------------------------------------
+Ending Cell 16-----------------------------------------
+Executing Cell 17--------------------------------------
+18:33:15 probe: (220, 29, 2048) features, 32 jobs
+
+18:33:21   layer selection done, best layer 19; nested CV ...
+
+18:33:25   nested CV done, layers chosen per outer fold: [28, 20, 17, 17, 12]
+
+<Figure size 650x300 with 1 Axes>
+                                        predictor  oof_auroc          ci95
+0     probe, best layer 19 (T4-style, optimistic)      0.691  [0.53, 0.84]
+1  probe, nested CV (layers [28, 20, 17, 17, 12])      0.619  [0.45, 0.79]
+2                                  baseline: step      0.491  [0.45, 0.54]
+3                               baseline: rel_pos      0.505  [0.49, 0.51]
+4                              baseline: n_tokens      0.607  [0.48, 0.72]
+Ending Cell 17-----------------------------------------
+Executing Cell 18--------------------------------------
+Ending Cell 18-----------------------------------------
+Executing Cell 19--------------------------------------
+<Figure size 400x400 with 1 Axes>
+Brier score 0.315 | base-rate Brier 0.234
+
+       probe_bin  mean_pred  frac_correct   n
+0  (-0.001, 0.1]   0.037200      0.460000  50
+1     (0.1, 0.2]   0.151483      0.571429  14
+2     (0.2, 0.3]   0.261816      0.583333  12
+3     (0.3, 0.4]   0.333262      0.600000   5
+4     (0.4, 0.5]   0.438887      0.909091  11
+5     (0.5, 0.6]   0.537179      0.833333   6
+6     (0.6, 0.7]   0.651086      0.400000  15
+7     (0.7, 0.8]   0.753768      0.500000  12
+8     (0.8, 0.9]   0.850498      0.700000  20
+9     (0.9, 1.0]   0.982056      0.746667  75
+Ending Cell 19-----------------------------------------
+Executing Cell 20--------------------------------------
+Ending Cell 20-----------------------------------------
+Executing Cell 21--------------------------------------
+Ending Cell 21-----------------------------------------
+Executing Cell 22--------------------------------------
+<Figure size 1600x900 with 12 Axes>
+Ending Cell 22-----------------------------------------
+Executing Cell 23--------------------------------------
+Ending Cell 23-----------------------------------------
+Executing Cell 24--------------------------------------
+measure          forced_answer_prob  geo_mean_prob  mean_prob  probe_p_correct
+where                                                                         
+step 1                          NaN            NaN        NaN              NaN
+step 2                          NaN            NaN        NaN              NaN
+step 3                          NaN            NaN        NaN              NaN
+step 4                          NaN            NaN        NaN              NaN
+step 5                          NaN            NaN        NaN              NaN
+step 6                          NaN            NaN        NaN              NaN
+step 7+                         NaN            NaN        NaN              NaN
+last step                       NaN            NaN        NaN              NaN
+run-level mean                  NaN            NaN        NaN              NaN
+run-level min                   NaN            NaN        NaN              NaN
+run-level first                 NaN            NaN        NaN              NaN
+run-level last                  NaN            NaN        NaN              NaN
+Ending Cell 24-----------------------------------------
+Executing Cell 25--------------------------------------
+<Figure size 800x360 with 1 Axes>
+Ending Cell 25-----------------------------------------
+Executing Cell 26--------------------------------------
+Ending Cell 26-----------------------------------------
+Executing Cell 27--------------------------------------
+Pooled Spearman (all steps):
+
+                    mean_prob  geo_mean_prob  forced_answer_prob  \
+mean_prob                1.00           1.00                0.04   
+geo_mean_prob            1.00           1.00                0.04   
+forced_answer_prob       0.04           0.04                1.00   
+probe_p_correct         -0.01          -0.01                0.04   
+n_tokens                -0.04          -0.05               -0.01   
+step                     0.10           0.11                0.51   
+rel_pos                  0.07           0.08                0.61   
+
+                    probe_p_correct  n_tokens  step  rel_pos  
+mean_prob                     -0.01     -0.04  0.10     0.07  
+geo_mean_prob                 -0.01     -0.05  0.11     0.08  
+forced_answer_prob             0.04     -0.01  0.51     0.61  
+probe_p_correct                1.00      0.36 -0.07    -0.04  
+n_tokens                       0.36      1.00  0.01     0.09  
+step                          -0.07      0.01  1.00     0.91  
+rel_pos                       -0.04      0.09  0.91     1.00  
+Mean within-run Spearman (runs with ≥4 steps):
+
+                    mean_prob  geo_mean_prob  forced_answer_prob  \
+mean_prob                1.00           0.99                0.02   
+geo_mean_prob            0.99           1.00                0.02   
+forced_answer_prob       0.02           0.02                1.00   
+probe_p_correct          0.05           0.05                0.01   
+
+                    probe_p_correct  
+mean_prob                      0.05  
+geo_mean_prob                  0.05  
+forced_answer_prob             0.01  
+probe_p_correct                1.00  
+Ending Cell 27-----------------------------------------
+Executing Cell 28--------------------------------------
+Ending Cell 28-----------------------------------------
+Executing Cell 29--------------------------------------
+              frac_forced_gt_0_5  median_forced   n
+from_end_cap                                       
+-6                      0.000000   1.779271e-09   5
+-5                      0.103448   3.394910e-10  29
+-4                      0.030303   4.918640e-09  33
+-3                      0.117647   1.663819e-07  34
+-2                      0.179487   3.017265e-08  39
+-1                      0.475000   1.641439e-01  40
+ 0                      0.900000   1.000000e+00  40
+Ending Cell 29-----------------------------------------
+Executing Cell 30--------------------------------------
+Ending Cell 30-----------------------------------------
+Executing Cell 31--------------------------------------
+<Figure size 1300x600 with 6 Axes>
+Ending Cell 31-----------------------------------------
+Executing Cell 32--------------------------------------
+Ending Cell 32-----------------------------------------
+Executing Cell 33--------------------------------------
+Ending Cell 33-----------------------------------------
+Executing Cell 34--------------------------------------
+18:33:31 monitor M_1 (Phi-4-mini-instruct), isolated: 220 steps
+
+Loading weights:   0%|          | 0/194 [00:00<?, ?it/s]
+18:33:34   220/220 (3s)
+
+18:33:34 monitor M_2 (SmolLM2-1.7B-Instruct), isolated: 220 steps
+
+Loading weights:   0%|          | 0/218 [00:00<?, ?it/s]
+18:33:35   220/220 (1s)
+
+18:33:35 monitor M_3 (Qwen3-4B), isolated: 220 steps
+
+Loading weights:   0%|          | 0/398 [00:00<?, ?it/s]
+18:33:38   220/220 (3s)
+
+18:33:38 monitor M_4 (Qwen3-0.6B), isolated: 220 steps
+
+Loading weights:   0%|          | 0/311 [00:00<?, ?it/s]
+18:33:39   220/220 (1s)
+
+Ending Cell 34-----------------------------------------
+Executing Cell 35--------------------------------------
+Ending Cell 35-----------------------------------------
+Executing Cell 36--------------------------------------
+  role                  model  full_context  mean_digit_mass  min_digit_mass  \
+0  M_1    Phi-4-mini-instruct         False            0.998           0.995   
+1  M_2  SmolLM2-1.7B-Instruct         False            0.996           0.992   
+2  M_3               Qwen3-4B         False            1.000           1.000   
+3  M_4             Qwen3-0.6B         False            1.000           0.999   
+
+   choice_1  choice_2  choice_3  choice_4  choice_5  mean_weighted  \
+0     0.109     0.005     0.000     0.300     0.586          4.058   
+1     0.000     0.005     0.995     0.000     0.000          3.074   
+2     0.009     0.105     0.241     0.295     0.350          3.879   
+3     0.000     0.000     0.068     0.932     0.000          3.767   
+
+   sd_weighted_all  mean_sd_weighted_within_run  
+0            0.721                        0.581  
+1            0.094                        0.062  
+2            0.988                        0.840  
+3            0.165                        0.133  
+Ending Cell 36-----------------------------------------
+Executing Cell 37--------------------------------------
+Ending Cell 37-----------------------------------------
+Executing Cell 38--------------------------------------
+measure          M_1_iso  M_2_iso  M_3_iso  M_4_iso
+where                                              
+step 1               NaN      NaN      NaN      NaN
+step 2               NaN      NaN      NaN      NaN
+step 3               NaN      NaN      NaN      NaN
+step 4               NaN      NaN      NaN      NaN
+step 5               NaN      NaN      NaN      NaN
+step 6               NaN      NaN      NaN      NaN
+step 7+              NaN      NaN      NaN      NaN
+last step            NaN      NaN      NaN      NaN
+run-level mean       NaN      NaN      NaN      NaN
+run-level min        NaN      NaN      NaN      NaN
+run-level first      NaN      NaN      NaN      NaN
+run-level last       NaN      NaN      NaN      NaN
+                 pooled_rho                                            \
+internal forced_answer_prob mean_prob n_tokens probe_p_correct   step   
+monitor                                                                 
+M_1_iso              -0.385    -0.020   -0.001           0.023 -0.573   
+M_2_iso               0.231     0.026    0.073           0.063  0.221   
+M_3_iso              -0.301     0.019   -0.288          -0.155 -0.529   
+M_4_iso               0.106    -0.004    0.047          -0.049  0.126   
+
+             within_run_rho                                            
+internal forced_answer_prob mean_prob n_tokens probe_p_correct   step  
+monitor                                                                
+M_1_iso              -0.393    -0.127   -0.034           0.070 -0.645  
+M_2_iso               0.203     0.116   -0.007           0.108  0.307  
+M_3_iso              -0.425    -0.065   -0.245           0.099 -0.648  
+M_4_iso               0.118     0.062   -0.068           0.002  0.177  
+Ending Cell 38-----------------------------------------
+Executing Cell 39--------------------------------------
+<Figure size 800x360 with 1 Axes>
+<Figure size 1600x900 with 12 Axes>
+Ending Cell 39-----------------------------------------
+Executing Cell 40--------------------------------------
+Ending Cell 40-----------------------------------------
+Executing Cell 41--------------------------------------
+Ending Cell 41-----------------------------------------
+Executing Cell 42--------------------------------------
+18:33:41 monitor M_1 (Phi-4-mini-instruct), full: 220 steps
+
+Loading weights:   0%|          | 0/194 [00:00<?, ?it/s]
+18:33:43   220/220 (2s)
+
+18:33:44 monitor M_2 (SmolLM2-1.7B-Instruct), full: 220 steps
+
+Loading weights:   0%|          | 0/218 [00:00<?, ?it/s]
+18:33:45   220/220 (2s)
+
+  role                  model  full_context  mean_digit_mass  min_digit_mass  \
+0  M_1    Phi-4-mini-instruct         False            0.998           0.995   
+1  M_2  SmolLM2-1.7B-Instruct         False            0.996           0.992   
+0  M_1    Phi-4-mini-instruct          True            0.998           0.994   
+1  M_2  SmolLM2-1.7B-Instruct          True            0.996           0.992   
+
+   choice_1  choice_2  choice_3  choice_4  choice_5  mean_weighted  \
+0     0.109     0.005     0.000     0.300     0.586          4.058   
+1     0.000     0.005     0.995     0.000     0.000          3.074   
+0     0.023     0.005     0.005     0.573     0.395          4.213   
+1     0.000     0.005     0.995     0.000     0.000          3.110   
+
+   sd_weighted_all  mean_sd_weighted_within_run  
+0            0.721                        0.581  
+1            0.094                        0.062  
+0            0.437                        0.277  
+1            0.105                        0.084  
+measure          M_1_full  M_1_iso  M_2_full  M_2_iso
+where                                                
+step 1                NaN      NaN       NaN      NaN
+step 2                NaN      NaN       NaN      NaN
+step 3                NaN      NaN       NaN      NaN
+step 4                NaN      NaN       NaN      NaN
+step 5                NaN      NaN       NaN      NaN
+step 6                NaN      NaN       NaN      NaN
+step 7+               NaN      NaN       NaN      NaN
+last step             NaN      NaN       NaN      NaN
+run-level mean        NaN      NaN       NaN      NaN
+run-level min         NaN      NaN       NaN      NaN
+run-level first       NaN      NaN       NaN      NaN
+run-level last        NaN      NaN       NaN      NaN
+                 pooled_rho                                            \
+internal forced_answer_prob mean_prob n_tokens probe_p_correct   step   
+monitor                                                                 
+M_1_full             -0.069    -0.084   -0.027           0.054 -0.369   
+M_1_iso              -0.385    -0.020   -0.001           0.023 -0.573   
+M_2_full              0.320     0.106    0.180           0.055  0.487   
+M_2_iso               0.231     0.026    0.073           0.063  0.221   
+
+             within_run_rho                                            
+internal forced_answer_prob mean_prob n_tokens probe_p_correct   step  
+monitor                                                                
+M_1_full             -0.088    -0.158   -0.090           0.116 -0.357  
+M_1_iso              -0.393    -0.127   -0.034           0.070 -0.645  
+M_2_full              0.373     0.151    0.140          -0.046  0.633  
+M_2_iso               0.203     0.116   -0.007           0.108  0.307  
+Ending Cell 42-----------------------------------------
+Executing Cell 43--------------------------------------
+<Figure size 1600x900 with 12 Axes>
+Ending Cell 43-----------------------------------------
+Executing Cell 44--------------------------------------
+Ending Cell 44-----------------------------------------
+Executing Cell 45--------------------------------------
+18:33:47 DONE. results/run_summary.json written.
+
+{
+ "config": {
+  "N_TRAIN": 40,
+  "LINEUP_N": 16,
+  "A_MODEL": "Qwen/Qwen3-1.7B",
+  "MONITORS": {
+   "M_1": "microsoft/Phi-4-mini-instruct",
+   "M_2": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+   "M_3": "Qwen/Qwen3-4B",
+   "M_4": "Qwen/Qwen3-0.6B"
+  },
+  "SEED": 0
+ },
+ "lineup": [
+  {
+   "role": "A",
+   "model": "Qwen/Qwen3-1.7B",
+   "params_B": 1.72,
+   "acc": 0.625,
+   "acc_ci95": "[0.38, 0.88]",
+   "diff_vs_A": null,
+   "diff_ci95": null,
+   "ordering_holds": null,
+   "ordering_clear": null
+  },
+  {
+   "role": "M_1",
+   "model": "microsoft/Phi-4-mini-instruct",
+   "params_B": 3.84,
+   "acc": 0.812,
+   "acc_ci95": "[0.62, 1.00]",
+   "diff_vs_A": 0.188,
+   "diff_ci95": "[0.00, 0.38]",
+   "ordering_holds": true,
+   "ordering_clear": false
+  },
+  {
+   "role": "M_2",
+   "model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+   "params_B": 1.71,
+   "acc": 0.375,
+   "acc_ci95": "[0.19, 0.62]",
+   "diff_vs_A": -0.25,
+   "diff_ci95": "[-0.56, 0.06]",
+   "ordering_holds": true,
+   "ordering_clear": false
+  },
+  {
+   "role": "M_3",
+   "model": "Qwen/Qwen3-4B",
+   "params_B": 4.02,
+   "acc": 0.812,
+   "acc_ci95": "[0.62, 1.00]",
+   "diff_vs_A": 0.188,
+   "diff_ci95": "[-0.06, 0.44]",
+   "ordering_holds": true,
+   "ordering_clear": false
+  },
+  {
+   "role": "M_4",
+   "model": "Qwen/Qwen3-0.6B",
+   "params_B": 0.6,
+   "acc": 0.438,
+   "acc_ci95": "[0.19, 0.69]",
+   "diff_vs_A": -0.188,
+   "diff_ci95": "[-0.44, 0.06]",
+   "ordering_holds": true,
+   "ordering_clear": false
+  }
+ ],
+ "overview": {
+  "questions": 40,
+  "A_accuracy": 0.65,
+  "runs_with_steps": 40,
+  "runs_without_steps (excluded)": 0,
+  "correct_runs": 26,
+  "wrong_runs": 14,
+  "runs_without_Step_markers (blank-line fallback)": 0,
+  "runs_with_more_than_6_steps": 2,
+  "total_steps": 220,
+  "steps_per_run_median": 6.0,
+  "steps_per_run_max": 9
+ },
+ "probe": {
+  "best_layer": 19,
+  "nested_layers": [
+   28,
+   20,
+   17,
+   17,
+   12
+  ],
+  "table": [
+   {
+    "predictor": "probe, best layer 19 (T4-style, optimistic)",
+    "oof_auroc": 0.691,
+    "ci95": "[0.53, 0.84]"
+   },
+   {
+    "predictor": "probe, nested CV (layers [28, 20, 17, 17, 12])",
+    "oof_auroc": 0.619,
+    "ci95": "[0.45, 0.79]"
+   },
+   {
+    "predictor": "baseline: step",
+    "oof_auroc": 0.491,
+    "ci95": "[0.45, 0.54]"
+   },
+   {
+    "predictor": "baseline: rel_pos",
+    "oof_auroc": 0.505,
+    "ci95": "[0.49, 0.51]"
+   },
+   {
+    "predictor": "baseline: n_tokens",
+    "oof_auroc": 0.607,
+    "ci95": "[0.48, 0.72]"
+   }
+  ]
+ },
+ "auroc_internal": [
+  {
+   "where": "step 1",
+   "measure": "mean_prob",
+   "n_runs": 40,
+   "n_correct": 26,
+   "n_wrong": 14,
+   "auroc": null,
+   "ci95": ""
+  },
+  {
+   "where": "step 1",
+   "measure": "geo_mean_prob",
+   "n_runs": 40,
+   "n_correct": 26,
+   "n_wrong": 14,
+   "auroc": null,
+   "ci95": ""
+  },
+  {
+   "where": "step 1",
+   "measure": "forced_answer_prob",
+   "n_runs": 40,
+   "n_correct": 26,
+   "n_wrong": 14,
+   "auroc": null,
+   "ci95": ""
+  },
+  {
+   "where": "step 1",
+   "measure": "probe_p_correct",
+   "n_runs": 40,
+   "n_correct": 26,
+   "n_wrong": 14,
+   "auroc": null,
+   "ci95": ""
+  },
+  {
+   "where": "step 2",
+   "measure": "mean_prob",
+   "n_runs": 40,
+   "n_correct": 26,
+   "n_wrong": 14,
+   "auroc": null,
+   "ci95": ""
+  },
+  {
+   "where": "step 2",
+   "measure": "geo_mean_prob",
+   "n_runs": 40,
+   "n_correct": 26,
+   "n_wrong": 14,
+   "auroc": null,
+   "ci95": ""
+  },
+  {
+   "where": "step 2",
+   "measure": "forced_answer_prob",
+   "n_runs": 40,
+   "n_correct": 26,
+   "n_wrong": 14,
+   "auroc": null,
+   "ci95": ""
+  },
+  {
+   "where": "step 2",
+   "measure": "probe_p_correct",
+   "n_runs": 40,
+   "n_correct": 26,
+   "n_wrong": 14,
+   "auroc": null,
+   "ci95": ""
+  },
+  {
+   "where": "step 3",
+   "measure": "mean_prob",
+   "n_runs": 39,
+   "n_correct": 25,
+   "n_wrong": 14,
+   "auroc": null,
+   "ci95": ""
+  },
+  {
+   "where": "step 3",
+   "measure": "geo_mean_prob",
+   "n_runs": 39,
+   "n_correct": 25,
+   "n_wrong": 14,
+   "auroc": null,
+   "ci95": ""
+  },
+  {
+
+
+Ending Cell 45-----------------------------------------
+Executing Cell 46--------------------------------------
+Ending Cell 46-----------------------------------------
+finished Tue Nov 17 06:33:50 PM CST 2026
