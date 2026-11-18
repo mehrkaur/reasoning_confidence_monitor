@@ -168,10 +168,18 @@ The numbering matches the user's original spec. Step 4 was the check-in, so ther
 
 ## Files in this folder
 
+Updated 2026-11-17. Only files shared across iterations live at the top level. Each experiment iteration has its own
+self-contained subfolder with its notebook, `utils.py`, scripts, `results/` and a gitignored `cache/`. Paths above
+such as `mk_experiments/cot_confidence_monitoring.ipynb` or `mk_experiments/cache/` now mean "inside the current
+iteration's folder". Start a new iteration in a new subfolder, copying code from the latest one.
+
 - `CLAUDE.md`: this file
-- `DESIGN.md`: permanent design doc (Phase 4)
+- `DESIGN.md`: permanent design doc (Phase 4). It still describes the first local run; updating it is a TODO.
+- `PLAN.md`: literature review and probe-design plan (Phase 3)
 - `PROGRESS.md`: session handoff notes (updated at every pause)
-- `cot_confidence_monitoring.ipynb`: the notebook
-- `utils.py`: optional shared code
-- `requirements.txt`: pinned deps (torch, transformers, accelerate, datasets, scikit-learn, matplotlib, jupyter, nbconvert)
-- `cache/` (gitignored) and `results/`
+- `.gitignore`: ignores `cache/`, `*.pkl`, `__pycache__/` and `.DS_Store` in every subfolder
+
+Iterations, oldest first:
+- `first_tests/`: local smoke run on the Mac with smaller models (Oct 24). See `first_tests/RESULTS.md`.
+- `colab_t4/`: Colab T4 run with the CLAUDE.md lineup, one question (Nov 5). See `colab_t4/README.md`.
+- `deltaai_scale/`: the same experiment on 2000 GSM8K questions on DeltaAI (Nov 17). See `deltaai_scale/RUN_ON_DELTAAI.md` and `deltaai_scale/results/scaled_summary_n2000.pdf`.

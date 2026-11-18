@@ -1,4 +1,4 @@
-"""Generates ../cot_confidence_monitoring.ipynb (Colab GPU version). Run from mk_experiments/: python scripts/make_nb.py"""
+"""Generates cot_confidence_monitoring.ipynb (Colab GPU version). Run from mk_experiments/colab_t4/: python scripts/make_nb.py"""
 import nbformat as nbf
 
 nb = nbf.v4.new_notebook()

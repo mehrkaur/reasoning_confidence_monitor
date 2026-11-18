@@ -33,7 +33,7 @@
 <body>
 
 <h1>Can a monitor model read another model's step-wise confidence? Scaled run</h1>
-<div class="sub">DeltaAI, 1× GH200 · run Nov 17, 2026 (27 min wall time) · source: <span class="mono">mk_experiments/deltaai_scale/cot_confidence_scaled.ipynb</span> · previous report: <span class="mono">mk_experiments/results/pilot_summary_colab_run1.pdf</span></div>
+<div class="sub">DeltaAI, 1× GH200 · run Nov 17, 2026 (27 min wall time) · source: <span class="mono">mk_experiments/deltaai_scale/cot_confidence_scaled.ipynb</span> · previous report: <span class="mono">mk_experiments/colab_t4/results/pilot_summary_colab_run1.pdf</span></div>
 
 <div class="box">
 <b>Setup.</b> Same experiment as the Colab pilot: same models, prompt, measures and probe recipe. A reasoner <b>A</b> (Qwen3-1.7B, non-thinking, greedy) solves word problems in numbered steps (at most 6 requested). Four monitors <b>M_1–M_4</b> rate each step on a 1–5 Likert scale. A's internal signals are the mean token probability of the step, the forced-answer probability (P(A's final answer | steps 1..k)), and a linear probe on A's hidden states trained to predict whether the run ends correct.

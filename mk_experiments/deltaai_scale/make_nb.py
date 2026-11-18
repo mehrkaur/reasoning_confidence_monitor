@@ -1,5 +1,5 @@
 """Generates cot_confidence_scaled.ipynb. Run from this folder: python make_nb.py
-Based on ../scripts/make_nb.py (the T4 Colab notebook); same experiment, scaled to many GSM8K questions."""
+Based on ../colab_t4/scripts/make_nb.py (the T4 Colab notebook); same experiment, scaled to many GSM8K questions."""
 import nbformat as nbf
 
 nb = nbf.v4.new_notebook()
@@ -14,7 +14,7 @@ Can a monitor model **M** estimate the confidence of a reasoner **A** at each st
 *perceived* confidence (5-point Likert) with A's *internal* confidence: mean token probability, forced-answer
 probability, and a linear probe on A's hidden states.
 
-**What changed from the T4 Colab run (`../cot_confidence_monitoring.ipynb`).**
+**What changed from the T4 Colab run (`../colab_t4/cot_confidence_monitoring.ipynb`).**
 - **Data.** A answers `N_TRAIN` GSM8K **train** questions (1000 or 2000), and every run is analyzed. The T4 run analyzed
   one hand-written question (the bakery problem) and used 60 GSM8K runs only to train the probe. No new questions are
   written here.

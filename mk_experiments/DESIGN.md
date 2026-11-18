@@ -1,5 +1,10 @@
 # DESIGN: Step-wise CoT confidence monitoring (tiny local pilot)
 
+> **Status (2026-11-17):** this still describes the first local run (`first_tests/`), and is identical to
+> `first_tests/DESIGN_first_tests.md`. The later iterations use the CLAUDE.md lineup and the fixed measures:
+> `colab_t4/` (see its notebook) and `deltaai_scale/` (see `deltaai_scale/cot_confidence_scaled.ipynb`). Updating
+> this file for them is a TODO.
+
 Companion files: `CLAUDE.md` (spec), `PLAN.md` (literature-backed plan), `utils.py` and `cache/make_nb.py` (implementation), `cot_confidence_monitoring.ipynb` (the notebook).
 
 ## 1. Question and scope

@@ -1,6 +1,6 @@
 """Shared code for cot_confidence_scaled.ipynb (DeltaAI / GH200 scale-up of the T4 Colab run).
 
-Starts from ../utils.py (the T4 run). The experimental definitions are unchanged: A's prompt, step splitting,
+Starts from ../colab_t4/utils.py (the T4 run). The experimental definitions are unchanged: A's prompt, step splitting,
 mean token prob, the forced-answer context and score, the monitor prompt and prefill, the probe recipe.
 Changes are marked "[scale]":
   - forced-answer probabilities and monitor Likert scores are computed in padded batches (same quantities)

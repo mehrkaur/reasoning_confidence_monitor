@@ -1,6 +1,15 @@
 # PROGRESS — mk_experiments
 
-_Last updated: 2026-10-24 (evening)._
+_Last updated: 2026-11-17. Newest updates are at the bottom._
+
+## Folder layout (since 2026-11-17)
+Each experiment iteration lives in its own folder. Only shared files stay at the top level: `CLAUDE.md`, `DESIGN.md`,
+`PLAN.md`, `PROGRESS.md` and `.gitignore`.
+- `first_tests/`: local smoke run (Oct 24)
+- `colab_t4/`: Colab T4 run (Nov 5). It was at the top level until 2026-11-17, so older notes below that mention
+  `cot_confidence_monitoring.ipynb`, `utils.py`, `scripts/` or `results/pilot_summary_colab_run1.*` refer to files
+  now under `colab_t4/`.
+- `deltaai_scale/`: n = 2000 GSM8K run on DeltaAI (Nov 17)
 
 ## Where things stand
 1. **First local run: done and archived in `first_tests/`.** See `first_tests/RESULTS.md` for results and lessons.
