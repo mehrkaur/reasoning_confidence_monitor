@@ -126,3 +126,15 @@ Then scale up.
   - **Forced-answer:** reversed at steps 1–2, higher on correct runs from step 4.
   - **M_1 full context:** the gap grows over the run. **M_3 isolated:** small, steady gap.
   - **No gap:** M_1 isolated, M_2 and M_4.
+
+## Update 2026-11-22: final_experiment started
+- New folder `final_experiment/`: the actual experiment, not a test. It runs on DeltaAI and is built up step by step
+  with the user; no premade code is copied in (the old code stays in `deltaai_scale/` for reference).
+- `final_experiment/BACKGROUND.md`: everything learned so far plus the new decisions and metric definitions. Read it
+  first.
+- `final_experiment/notes_for_paper.md`: decisions with reasons, for the paper.
+- Decided: A = Qwen3.8-27B (thinking mode); monitors gpt-oss-20b and gpt-oss-120b, Ministral-3-14B-Reasoning and
+  Mistral-Small-4-119B; all judges at temperature 0; steps come only from the prompt, with no fallback segmentation;
+  dataset BarExamDataset/barexam-hints (gated: needs the user's HF token).
+- **Next step:** stage 1 on DeltaAI: load Qwen3.8-27B in thinking mode and tune the system prompt so the thinking is
+  split into steps.
