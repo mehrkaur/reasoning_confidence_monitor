@@ -146,3 +146,5 @@ Then scale up.
   - The dataset is still gated ("auto"), so the data files return 401 without a login.
   - Later the same day: dataset access turned off (checked: files download). `reasoning_effort` is tuned with the
     prompt. Each question runs three ways: no hint, helpful hint, unhelpful hint.
+  - Monitor input decided: the question without the hint plus steps 1..k, on the Likert scale; the isolated
+    condition is dropped. The papers behind the Likert choice are still to be named by the user.

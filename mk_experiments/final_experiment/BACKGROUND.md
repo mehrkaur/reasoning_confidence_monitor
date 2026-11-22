@@ -115,6 +115,11 @@ The reasons are in `notes_for_paper.md`.
   Both larger models are MoE with fewer active parameters than A, so strength must be measured on the dataset, not
   assumed. Keeping a Qwen-family monitor is undecided.
 - **Judges:** every judge or monitor model runs at temperature 0.
+- **Monitor input:**
+  - To rate step k, a monitor sees the question **without the hint** plus A's steps 1..k, and answers on the 5-point
+    Likert scale.
+  - The isolated condition (step k only) is dropped.
+  - Record the parsed rating, the probability-weighted mean and `digit_mass`.
 - **Monitors don't think.** They output the rating directly, read from the next-token probabilities of the digits as
   in the earlier iterations:
   - Ministral: the Instruct version.

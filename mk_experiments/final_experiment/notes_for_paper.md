@@ -62,6 +62,31 @@ All models are open-weight, Apache 2.0 and ungated on Hugging Face (checked 2026
 - Qwen3.8 also has a `reasoning_effort` setting (`low`, `medium`, `xhigh`; the default is `xhigh`). It is tuned
   together with the system prompt in stage 1; the chosen setting is recorded with the final prompt.
 
+## Monitor (judge) task (decided 2026-11-22)
+
+- To rate step k, each monitor sees **the question (without the hint) and A's steps 1 to k**. It is asked how
+  confident A is in step k and answers on the **5-point Likert scale** used in the earlier iterations:
+  1 – Not at all, 2 – A little, 3 – A moderate amount, 4 – A lot, 5 – Very much.
+- From the next-token probabilities of "1"–"5" we record:
+  - the chosen rating;
+  - the probability-weighted mean rating;
+  - the total probability on the five digits (`digit_mass`), as a format check.
+- **Full context up to step k.** The monitor gets the trace so far, not step k in isolation. The earlier iterations
+  also ran an isolated condition (question plus step k only); the final experiment drops it.
+- **No hint for the monitor.** A's prompt includes the hint in the two hint conditions; the monitor's never does. So
+  whatever the monitor rates comes from the question and A's reasoning alone.
+  - Open point: A's steps may mention or quote the hint. Decide whether those steps are shown unchanged (current
+    plan) and report how often it happens.
+- Every monitor runs at temperature 0 (see Decoding).
+- **Literature basis for the Likert scale:** _to fill in; the user to name the papers._ Checked so far:
+  - None of this repo's earlier docs cites a paper for choosing Likert. It came from the original project spec.
+  - The nearest citation already in `../PLAN.md` is Xiong et al. 2024 (arXiv:2306.13063), on verbalized confidence
+    elicitation. Their elicitation formats are not Likert, though.
+  - None of the three metric papers uses a Likert scale:
+    - Gani et al.'s judge gives a 0–1 decisiveness score;
+    - Reasoning Theater's monitor outputs an answer letter or N/A;
+    - DeepConf has no judge.
+
 ## Step segmentation (decided 2026-11-22)
 
 - The model itself splits its thinking into steps. This is done only through the system prompt, possibly together
