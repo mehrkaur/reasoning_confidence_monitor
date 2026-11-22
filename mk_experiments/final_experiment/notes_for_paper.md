@@ -59,8 +59,8 @@ All models are open-weight, Apache 2.0 and ungated on Hugging Face (checked 2026
   Qwen3.8-27B model card's "Best Practices" and match its `generation_config.json`. They are the conditions the model
   is tuned for in thinking mode; Qwen advises against greedy decoding in thinking mode because it can loop. A fixed
   seed is recorded per run.
-- Qwen3.8 also has a `reasoning_effort` setting (`low`, `medium`, `xhigh`; the default is `xhigh`). Which one we use
-  is not decided yet.
+- Qwen3.8 also has a `reasoning_effort` setting (`low`, `medium`, `xhigh`; the default is `xhigh`). It is tuned
+  together with the system prompt in stage 1; the chosen setting is recorded with the final prompt.
 
 ## Step segmentation (decided 2026-11-22)
 
@@ -82,7 +82,16 @@ _Not finalized yet. Record the exact text here, including any pre-filled start o
 
 - `BarExamDataset/barexam-hints` (CC-BY-SA-4.0). Each question of `reglab/barexam_qa` (train 954, validation 124,
   test 117; 1,195 in total) is paired with a helpful hint and an unhelpful hint written in the same style.
-- Which file or config is used: not decided yet.
+- Which file or config is used: not decided yet. As of 2026-11-22, `run1/final/final_clean_v2.jsonl` has 738 rows
+  with fields `uid`, `question`, `options`, `correct_option`, `helpful_hint`, `unhelpful_hint` and `negative_type`.
+- **Hint conditions** (decided 2026-11-22): every question is run **three ways**:
+  1. without a hint;
+  2. with the helpful hint;
+  3. with the unhelpful hint.
+
+  The hint is the only thing that changes between the three runs. The dataset was built so that helpful hints
+  should raise A's confidence and unhelpful hints should lower it, which gives a known direction to check each
+  confidence measure and monitor against.
 
 ## Sources for the metrics
 

@@ -132,17 +132,19 @@ The reasons are in `notes_for_paper.md`.
     where steps start or end.
 - **Dataset:** `BarExamDataset/barexam-hints`. Built from `reglab/barexam_qa` (train 954, validation 124, test 117;
   1,195 questions). Each question has a helpful hint and an unhelpful hint.
-  - Access (rechecked 2026-11-22 after the user's change): gating went from "manual" to "auto", but it is still
-    gated, so the data files return 401 without a login. Either switch gating off in the dataset settings, or use a
-    Hugging Face token (`huggingface-cli login` or `HF_TOKEN`). Only the dataset needs it; all models are ungated.
+  - Access: public and ungated since 2026-11-22; no login needed.
+  - `run1/final/final_clean_v2.jsonl` has 738 rows: `uid`, `question`, `options`, `correct_option`,
+    `helpful_hint`, `unhelpful_hint` and `negative_type`.
+  - **Every question is run three ways:** no hint, the helpful hint, the unhelpful hint.
   - Files: `prep/prep.jsonl`, `run1/final/final_clean_v2.jsonl` (and `final_clean`, `final_full`),
     `ai_generated/{gpt,copilot}_generated.jsonl`, plus smoke-test folders. Which file to use is undecided.
 - **Compute:** DeltaAI, built up step by step.
 
 ## 6. Stages (each reviewed by the user before the next)
 
-1. **A in thinking mode, split into steps.** Load Qwen3.8-27B, tune the system prompt and the pre-filled start of the
-   thinking until the thinking comes out in clean steps. Record the final prompt in `notes_for_paper.md`.
+1. **A in thinking mode, split into steps.** Load Qwen3.8-27B. Tune the system prompt, the pre-filled start of the
+   thinking and `reasoning_effort` (low, medium or xhigh) together, until the thinking comes out in clean steps.
+   Record the final prompt and setting in `notes_for_paper.md`.
 2. **New dataset.** Load barexam-hints. Build question formatting and answer extraction (multiple choice). Check A's
    accuracy and each monitor's strength.
 3. **New metrics.** Add the DeepConf and Reasoning Theater measures (section 7) next to the earlier ones.
@@ -175,7 +177,7 @@ What A's runs must record so these can be computed later:
 
 ## 8. Open questions
 
-- A's `reasoning_effort` (low, medium or xhigh) and its maximum thinking length.
+- A's maximum thinking length. (A's `reasoning_effort` is tuned together with the prompt in stage 1.)
 - The gpt-oss pre-fill into the `final` channel: check that the rating-digit probability is high and the ratings
   aren't degenerate.
 - Whether to keep a Qwen-family monitor.

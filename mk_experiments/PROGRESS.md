@@ -144,3 +144,5 @@ Then scale up.
   - Monitors don't think. The smaller Mistral became Ministral-3-14B-**Instruct**, Mistral-Small-4 runs with
     `reasoning_effort="none"`, and gpt-oss is pre-filled into its `final` channel.
   - The dataset is still gated ("auto"), so the data files return 401 without a login.
+  - Later the same day: dataset access turned off (checked: files download). `reasoning_effort` is tuned with the
+    prompt. Each question runs three ways: no hint, helpful hint, unhelpful hint.
