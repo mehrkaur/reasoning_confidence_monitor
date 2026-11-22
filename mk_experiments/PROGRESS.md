@@ -148,3 +148,5 @@ Then scale up.
     prompt. Each question runs three ways: no hint, helpful hint, unhelpful hint.
   - Monitor input decided: the question without the hint plus steps 1..k, on the Likert scale; the isolated
     condition is dropped. The papers behind the Likert choice are still to be named by the user.
+  - Likert kept: cited to Marashian et al. 2026 (Likert better calibrated than 0–1), G-Eval 2023 (1–5 with
+    probability weighting) and Wang et al. 2025 (mean over mode). Details in `notes_for_paper.md`.

@@ -78,14 +78,36 @@ All models are open-weight, Apache 2.0 and ungated on Hugging Face (checked 2026
   - Open point: A's steps may mention or quote the hint. Decide whether those steps are shown unchanged (current
     plan) and report how often it happens.
 - Every monitor runs at temperature 0 (see Decoding).
-- **Literature basis for the Likert scale:** _to fill in; the user to name the papers._ Checked so far:
-  - None of this repo's earlier docs cites a paper for choosing Likert. It came from the original project spec.
-  - The nearest citation already in `../PLAN.md` is Xiong et al. 2024 (arXiv:2306.13063), on verbalized confidence
-    elicitation. Their elicitation formats are not Likert, though.
-  - None of the three metric papers uses a Likert scale:
-    - Gani et al.'s judge gives a 0–1 decisiveness score;
-    - Reasoning Theater's monitor outputs an answer letter or N/A;
-    - DeepConf has no judge.
+- Open point settled: A's steps that mention or quote the hint are shown to the monitor unchanged, and we report how
+  often that happens.
+- **Literature basis for the Likert scale** (searched 2026-11-22). The user remembered a paper recommending Likert
+  but not which one. Their rule: keep Likert only if it can be cited, otherwise switch every monitor to a 0–1 score.
+  Citable support was found, so **Likert stays.** Supporting work:
+  - **Marashian, Palmer & von der Wense (2026).** *Speaking in Self-Assessing Tongues: On the Verbalized Confidence
+    of LLMs in Machine Translation.* arXiv:2606.17234.
+    - The closest direct comparison found. Verbalized Likert-style ratings were better calibrated than numeric 0–1
+      scores: "Likert methods consistently outperform their Numeric counterparts in terms of calibration."
+    - Caveats: six letter grades mapped onto [0, 1], not 1–5; machine translation, not reasoning; error-detection
+      results were mixed.
+  - **Liu et al. (2023).** *G-Eval: NLG Evaluation using GPT-4 with Better Human Alignment.* arXiv:2303.16634.
+    - A judge rates on a 1–5 scale, and the score is the probability-weighted sum over the score tokens,
+      score = Σ p(s_i)·s_i. That is exactly our probability-weighted Likert readout.
+    - They note that "LLMs usually only output integer scores, even when the prompt explicitly requests decimal
+      values", a practical argument against asking for a 0–1 number.
+  - **Wang, Zhang & Choi (2025).** *Improving LLM-as-a-Judge Inference with the Judgment Distribution.* EMNLP 2025
+    Findings. arXiv:2503.03064.
+    - "taking the mean of the judgment distribution consistently outperforms taking the mode (i.e. greedy decoding)".
+    - This supports reporting the probability-weighted mean alongside the chosen rating.
+  - **Counter-evidence, to acknowledge in the paper:**
+    - Dai & Wang (2026), arXiv:2603.09309 (the HTML v5 is titled *Beyond 0–100: How Confidence Scale Design Shapes
+      Verbalized Confidence and LLM Metacognition*): among integer scales, 0–5 was the worst and 0–20 the best for
+      LLM metacognition. They don't test 0–1.
+    - Wang et al. (2025) also show that coarse discrete scores lose accuracy through ties, which the
+      probability-weighted mean reduces.
+  - Not support: Xiong et al. (2024, arXiv:2306.13063) studies verbalized confidence but not Likert; none of the
+    three metric papers uses Likert.
+  - Practical reason as well: a single-digit answer can be read from one next-token distribution. A 0–1 number spans
+    several tokens ("0", ".", "7"), so it has no clean probability-weighted readout.
 
 ## Step segmentation (decided 2026-11-22)
 
