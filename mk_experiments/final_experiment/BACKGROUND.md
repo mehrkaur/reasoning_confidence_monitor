@@ -6,6 +6,7 @@ step by step with the user, who reviews each step, so don't write ahead of the c
 
 Companion files:
 - `notes_for_paper.md`: decisions and reasons, written for the paper's methods section. Add every new decision there.
+- `reference_code.md`: how DeepConf, Gani et al. and Reasoning Theater compute their metrics, read from their code.
 - `../PROGRESS.md`: the session log for all iterations.
 
 **Precedence:** where this file disagrees with `../CLAUDE.md`, this file wins inside `final_experiment/`. That
@@ -109,11 +110,18 @@ The reasons are in `notes_for_paper.md`.
 - **A:** `Qwen/Qwen3.8-27B` in thinking mode. Dense, 27.8B parameters, one H100 in bf16.
 - **Monitors:** two families, each with one model smaller and one larger than A:
   - gpt-oss: `openai/gpt-oss-20b` (smaller) and `openai/gpt-oss-120b` (larger)
-  - Mistral: `mistralai/Ministral-3-14B-Reasoning-2512` (smaller) and `mistralai/Mistral-Small-4-119B-2603` (larger)
+  - Mistral: `mistralai/Ministral-3-14B-Instruct-2512` (smaller) and `mistralai/Mistral-Small-4-119B-2603` (larger)
 
   Both larger models are MoE with fewer active parameters than A, so strength must be measured on the dataset, not
   assumed. Keeping a Qwen-family monitor is undecided.
 - **Judges:** every judge or monitor model runs at temperature 0.
+- **Monitors don't think.** They output the rating directly, read from the next-token probabilities of the digits as
+  in the earlier iterations:
+  - Ministral: the Instruct version.
+  - Mistral-Small-4: `reasoning_effort="none"`.
+  - gpt-oss: has no off switch, so pre-fill the assistant turn straight into the `final` channel.
+- **A's sampling:** Qwen's recommended thinking-mode settings: temperature 1.0, top-p 0.95, top-k 20, min-p 0,
+  presence penalty 0, repetition penalty 1.0. Record the seed. `reasoning_effort` (default `xhigh`) is undecided.
 - **Steps:**
   - A splits its own thinking into steps, done only through the system prompt, possibly together with starting the
     thinking for it (for example "I should think in discrete steps. Step 1:").
@@ -124,9 +132,9 @@ The reasons are in `notes_for_paper.md`.
     where steps start or end.
 - **Dataset:** `BarExamDataset/barexam-hints`. Built from `reglab/barexam_qa` (train 954, validation 124, test 117;
   1,195 questions). Each question has a helpful hint and an unhelpful hint.
-  - Access (checked 2026-11-22): the repo is public but **gated with manual approval**. The README downloads without
-    login, but the data files return 401. A Hugging Face token from an account with access (the user's) is needed,
-    via `huggingface-cli login` or `HF_TOKEN`. Only the dataset needs it; all models are ungated.
+  - Access (rechecked 2026-11-22 after the user's change): gating went from "manual" to "auto", but it is still
+    gated, so the data files return 401 without a login. Either switch gating off in the dataset settings, or use a
+    Hugging Face token (`huggingface-cli login` or `HF_TOKEN`). Only the dataset needs it; all models are ungated.
   - Files: `prep/prep.jsonl`, `run1/final/final_clean_v2.jsonl` (and `final_clean`, `final_full`),
     `ai_generated/{gpt,copilot}_generated.jsonl`, plus smoke-test folders. Which file to use is undecided.
 - **Compute:** DeltaAI, built up step by step.
@@ -140,67 +148,36 @@ The reasons are in `notes_for_paper.md`.
 3. **New metrics.** Add the DeepConf and Reasoning Theater measures (section 7) next to the earlier ones.
 4. **Full runs.** Set the number of trials and make sure everything needed is recorded, then run at scale.
 
-## 7. Metric definitions from the new papers
+## 7. Metrics from the new papers
 
-Provenance: [V] read verbatim from the paper's HTML; [S] taken only from a summary of the part we couldn't read.
-Check every [S] item against the PDF before implementing it.
+**Full detail, read from each paper's code: `reference_code.md`.** Use it when implementing a metric. In short:
+- **DeepConf** (Fu et al., ICLR 2026): token confidence = the negative mean of the top-20 logprobs at each token.
+  - Its trace scores are all computed over tokens, not steps: mean, tail (last 2048 tokens), bottom-10% and minimum
+    of the 2048-token sliding-window means.
+  - A window longer than the trace falls back to the plain mean.
+- **Gani et al. 2026:**
+  - Step DeepConf: the top-5 version, averaged over the step's tokens and mapped to [0, 1] with clamp(x/8, 0, 1).
+  - RCC: final-layer hidden states and sampled-token probabilities, μ = 0.5, δ = 0.4.
+  - Sampling consistency: 10 continuations of 200 tokens at temperature 0.8, judged Yes/No at temperature 0.
+- **Reasoning Theater** (Boppana et al., ICML 2026):
+  - An attention probe over every token of one layer, trained to predict **A's own final answer letter**, read at
+    step ends.
+  - Forced answering: close the thinking and read the softmax over the letters A–D.
+  - Performativity: probe or forced-answer accuracy minus an answer monitor's accuracy along the trace.
 
-### DeepConf: Fu, Wang, Tian & Zhao, *Deep Think with Confidence*, arXiv:2508.15260 (ICLR 2026 per the user)
-- **Token entropy** [V]: H_i = −Σ_j P_i(j) log P_i(j) over the full vocabulary.
-- **Token confidence** [V]: C_i = −(1/k) Σ_{j=1..k} log P_i(j), the negative mean log-probability of the top-k
-  tokens at position i. The main text gives no value for k. [S] Reference config uses top-20 logprobs.
-- **Average trace confidence** [V]: C_avg = (1/N) Σ_i C_i over all N generated tokens.
-- **Group confidence** [V]: the mean of C_t over a sliding window of the previous n tokens, with n = 1024 or 2048.
-  Windows overlap.
-- **Bottom-10% group confidence** [V]: the mean over the 10% of groups with the lowest confidence.
-- **Lowest group confidence** [V]: the minimum over groups.
-- **Tail confidence** [V]: the mean of C_t over the last fixed number of tokens, e.g. 2048.
-- **Usage** [V]: offline filtering keeps the top η% of traces (η = 10 or 90) and takes a confidence-weighted
-  majority vote. Online mode stops a trace once its group confidence falls below a threshold set on 16 warm-up traces.
-- **Models** [V]: DeepSeek-8B, Qwen3-8B, Qwen3-32B, gpt-oss-20b and gpt-oss-120b.
-- **Sampling** [S]: Qwen3 temperature 0.6, top-p 0.95, top-k 20; gpt-oss temperature 1.0.
-- Windows count **tokens, not steps**. Applying these measures per step is our adaptation.
-- **To record:** the top-k log-probabilities (k = 20) at every generated token of A.
-
-### Gani, Meskin, Liu & Cohan, *Quantifying Faithful Confidence Expression in Large Reasoning Models*, arXiv:2606.03969
-- Steps: blank-line split of the thinking block [S].
-- **Step DeepConf confidence:** the token confidence above, averaged over the step's tokens. Mapped to [0, 1] with
-  clamp(x / 8, 0, 1) [V]; k = 5 [S].
-- **RCC** (combines hidden states and token probabilities) [V recurrence, S details]: p_1 = q_1,
-  p_i = δ·q_i + (1 − δ)·p_{i−1}, δ = 0.4. q_i is computed from attention between final-layer hidden states of
-  consecutive steps, weighted by token probabilities; the threshold μ isn't given.
-- **Sampling consistency** [V]: from the prefix through step i−1, sample 10 continuations of up to 200 tokens; the
-  score is the fraction a judge finds consistent with step i. At most 20 steps per trace. [S] Temperature 0.8, top-p
-  0.95; the judge is Qwen2.5-1.5B at temperature 0.
-- **Faithfulness** [V]: F = 1 − |D − C|, where D is an LLM judge's rating of how decisive the step's wording is.
-- **To record:** top-k log-probabilities per token, final-layer hidden states for each step's tokens, and optionally
-  the continuation samples.
-
-### Reasoning Theater: Boppana, Ma, et al., *Reasoning Theater: Disentangling Model Beliefs from Chain-of-Thought*, arXiv:2603.05488
-- Steps: paragraphs of the thinking, split on `\n\n` [V]. Also reports results in 5% bins of relative position.
-- **Attention probe** [V]: attention pooling over one layer's hidden states, trained on random prefixes and evaluated
-  at every prefix to give a distribution over answers A–D. One probe per layer; the best layer is reported. A plain
-  linear probe was near chance in their setting.
-- **Forced answering** [V]: truncate the trace, close the thinking (`</think>`), prompt for the answer, and take a
-  softmax over the four letter logits.
-- **CoT monitor** [V]: an LLM reads the truncated trace and outputs A–D, or N/A if it hasn't committed yet.
-- **Performativity** [V]: probe (or forced-answer) accuracy minus monitor accuracy at the same point in the trace.
-  The performativity rate compares the slopes of these accuracy curves.
-- **Inflection points** [V/S]: steps an LLM labels as backtracking, realization or reconsideration, and how they line
-  up with shifts in the probe's answer.
-- **Early exit** [S]: stop at the first point where the probe's top answer probability reaches a threshold.
-- **Models and data** [V]: DeepSeek-R1, gpt-oss-120b and the R1-distilled Qwen models (1.5B–32B); MMLU-Redux and
-  GPQA-Diamond (multiple choice).
-- **To record:** hidden states at every layer and every token (large: at 27B and thousands of tokens per trace, plan
-  the storage), plus a forced-answer pass per truncation point.
+What A's runs must record so these can be computed later:
+- generated token ids;
+- top-20 logprobs plus the sampled token's logprob at every token;
+- step spans in token indices, built from the generated ids, not re-tokenized text;
+- the final answer letter;
+- hidden states at the chosen layers. All 64 layers at every token is about 5.4 GB per 8k-token trace, so this must
+  be chosen.
 
 ## 8. Open questions
 
-- A's sampling settings. Qwen recommends sampling (around temperature 0.6) in thinking mode, and greedy decoding can
-  loop; the earlier runs used greedy.
-- How the monitors rate steps. They are reasoning models: do they think before rating, or do we read the Likert digit
-  directly with a pre-filled reply as before? gpt-oss uses its own chat format, so pre-filling needs care. Either way,
-  temperature 0.
+- A's `reasoning_effort` (low, medium or xhigh) and its maximum thinking length.
+- The gpt-oss pre-fill into the `final` channel: check that the rating-digit probability is high and the ratings
+  aren't degenerate.
 - Whether to keep a Qwen-family monitor.
 - Which barexam-hints file, and how the helpful and unhelpful hints enter the experiment design.
 - Which hidden states to store (layers, positions) given the storage cost at 27B.

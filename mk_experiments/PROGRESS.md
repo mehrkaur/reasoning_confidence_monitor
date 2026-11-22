@@ -138,3 +138,9 @@ Then scale up.
   dataset BarExamDataset/barexam-hints (gated: needs the user's HF token).
 - **Next step:** stage 1 on DeltaAI: load Qwen3.8-27B in thinking mode and tune the system prompt so the thinking is
   split into steps.
+- 2026-11-22, later:
+  - Read the code of all three metric papers; findings are in `final_experiment/reference_code.md`.
+  - A uses Qwen's recommended thinking-mode sampling.
+  - Monitors don't think. The smaller Mistral became Ministral-3-14B-**Instruct**, Mistral-Small-4 runs with
+    `reasoning_effort="none"`, and gpt-oss is pre-filled into its `final` channel.
+  - The dataset is still gated ("auto"), so the data files return 401 without a login.

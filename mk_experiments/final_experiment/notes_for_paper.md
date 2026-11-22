@@ -19,17 +19,28 @@ All models are open-weight, Apache 2.0 and ungated on Hugging Face (checked 2026
   several GPUs or a whole node.
 - Note for methods: the checkpoint is packaged as an image-and-text model (`Qwen3_5ForConditionalGeneration`). Only
   text input is used.
+- Note for methods: it has 64 layers with hidden size 5120. Attention is hybrid: 3 of every 4 layers use linear
+  attention and every 4th uses full attention (`layer_types` in its config). Every layer still produces a hidden
+  state for probing.
 
 ### Monitors: two families, each with one model smaller and one larger than A
 | family | smaller than A | larger than A |
 |---|---|---|
 | OpenAI gpt-oss | `openai/gpt-oss-20b` (21B total, 3.6B active, MoE) | `openai/gpt-oss-120b` (117B total, 5.1B active, MoE) |
-| Mistral | `mistralai/Ministral-3-14B-Reasoning-2512` (14B, dense) | `mistralai/Mistral-Small-4-119B-2603` (119B total, 6.5B active, MoE) |
+| Mistral | `mistralai/Ministral-3-14B-Instruct-2512` (14B, dense) | `mistralai/Mistral-Small-4-119B-2603` (119B total, 6.5B active, MoE) |
 
 - Both families differ from A's (Qwen), so a monitor never shares A's training lineage.
 - Two families, each with a smaller and a larger model, separate the effect of monitor size from the effect of
   monitor family.
-- All four are reasoning models.
+- **Monitors don't think** (decided 2026-11-22). Each monitor reads the prompt and outputs its rating directly, as in
+  the earlier iterations, so its opinion can be recorded and analyzed cleanly from the next-token probabilities of
+  the rating digits. How each model is put in that mode:
+  - Ministral 3 14B: the **Instruct** version, which has no reasoning mode. It replaced the Reasoning version, chosen
+    first, once we settled that monitors don't think. Same size and family; its weights ship in FP8.
+  - Mistral-Small-4-119B: `reasoning_effort="none"`, its documented no-reasoning mode.
+  - gpt-oss-20b and gpt-oss-120b: these can't switch reasoning off (the lowest setting is `reasoning_effort="low"`).
+    The assistant turn is pre-filled to start directly in the `final` channel, so no analysis is generated. This is
+    off-distribution for gpt-oss and should be stated as a limitation.
 - gpt-oss-120b fits on one GPU. Mistral-Small-4 needs 2–3 GPUs, which one DeltaAI node has.
 - Caveat for the paper: both "larger" monitors are MoE. They are larger in total parameters but use fewer parameters
   per token (5.1B and 6.5B active) than A's 27.8B. So "larger" is not assumed to mean "stronger". Each model's accuracy
@@ -43,7 +54,13 @@ All models are open-weight, Apache 2.0 and ungated on Hugging Face (checked 2026
 - **All judges use temperature 0 (greedy)**, so their judgments are consistent across experiments and reruns. This
   covers every monitor's rating and any other judge model, such as a consistency or answer-extraction judge.
   (Decided 2026-11-22.)
-- A's decoding settings: not decided yet.
+- **A's decoding: Qwen's recommended thinking-mode settings** (decided 2026-11-22): `temperature=1.0`,
+  `top_p=0.95`, `top_k=20`, `min_p=0.0`, `presence_penalty=0.0`, `repetition_penalty=1.0`. These come from the
+  Qwen3.8-27B model card's "Best Practices" and match its `generation_config.json`. They are the conditions the model
+  is tuned for in thinking mode; Qwen advises against greedy decoding in thinking mode because it can loop. A fixed
+  seed is recorded per run.
+- Qwen3.8 also has a `reasoning_effort` setting (`low`, `medium`, `xhigh`; the default is `xhigh`). Which one we use
+  is not decided yet.
 
 ## Step segmentation (decided 2026-11-22)
 
@@ -69,11 +86,13 @@ _Not finalized yet. Record the exact text here, including any pre-filled start o
 
 ## Sources for the metrics
 
-- Fu, Wang, Tian & Zhao. *Deep Think with Confidence* (DeepConf). arXiv:2508.15260. ICLR 2026 per the user; confirm
-  the venue on OpenReview (id 8LqHs0KIM7) before citing.
+- Fu, Wang, Tian & Zhao. *Deep Think with Confidence* (DeepConf). arXiv:2508.15260. ICLR 2026 (OpenReview id
+  8LqHs0KIM7). Code: github.com/facebookresearch/deepconf.
 - Gani, Meskin, Liu & Cohan. *Quantifying Faithful Confidence Expression in Large Reasoning Models*.
-  arXiv:2606.03969 (2026).
+  arXiv:2606.03969 (2026). Code: github.com/yale-nlp/faithful_lrm.
 - Boppana, Ma, Loeffler, Sarfati, Bigelow, Geiger, Lewis & Merullo. *Reasoning Theater: Disentangling Model Beliefs
-  from Chain-of-Thought*. arXiv:2603.05488 (2026).
+  from Chain-of-Thought*. arXiv:2603.05488. ICML 2026 (PMLR 306). Code:
+  github.com/AskSid/disentangling-computation-from-cot.
+- How each paper's code computes its metrics: `reference_code.md`.
 - Earlier pilot citations (Kadavath 2022, Azaria & Mitchell 2023, Marks & Tegmark 2024, Orgad 2024, Zhang 2025,
   Xiong 2024, Xiao 2025): see `../PLAN.md`.
