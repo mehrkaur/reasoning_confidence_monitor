@@ -318,3 +318,23 @@ Inconsistencies and things to watch:
   - shuffled-control and baseline hits are merged into the validity table, plus a per-condition validity table;
   - the probe summary key is `selected_layer`.
 - **sbatch 3663902:** smoke test, the full notebook on 10 questions × 3 conditions (ghx4-interactive, 4 GPUs, ≤ 1.5 h). The Mistral-Small-4 judge format check is part of it.
+
+## 2026-11-23 10:55 — smoke test passed; full run moved to ghx4-interactive segments
+- **Smoke job 3663902 passed end to end** (10 questions × 3 conditions; 12.7 min of wall time, including model loads):
+  - parse 100%, truncation 0%, answers 100%, leakage 0%; record problems 0;
+  - accuracy: none 0.6, helpful 0.9, unhelpful 0.7;
+  - table counts match: 170 steps; 680 judgments = 170 × 4;
+  - digit_mass mean: gpt-oss-20b 0.9987, 120b 0.9999, ministral 0.982, **mistral-small-4 0.9999** (its first judge check: pass); every monitor gives more than one rating;
+  - steps mentioning the hint: none 1.9%, helpful 15.5%, unhelpful 17.2%;
+  - timings: generation + forced 224 s (158 s of it engine load), activations 58 s, judges 295 s, probe 29 s.
+- **Bug found and fixed:** the notebook computed CACHE_DIR / ACT_DIR / RESULTS_DIR inside the parameters cell. Papermill injects TAG *after* that cell, so the smoke test wrote into `cache/full`, `activations/full` and `results/`.
+  - I moved those to `cache/smoke`, `activations/smoke` and `results/smoke/`; the paths are now derived in the next cell.
+  - `cache/full` is now empty, so the full run starts clean.
+- **Full-run estimate.** The smoke test can't measure generation throughput at scale, so the generation figure comes from the tuning lengths:
+  - generation about 20–40 min (long-tail runs up to 16k tokens), forced about 6 min, activations about 7 min, judges about 15–25 min, probe about 25 min, ranking about 10 min;
+  - total about 1.5–2.5 h.
+- **Blocker:** the ghx4 estimate for main job 3662131 jumped from 13:53 today to tomorrow 10:35 (about 3,900 jobs pending in ghx4), which is past the deadline. Smoke jobs on ghx4-interactive got a 4-GPU node within minutes.
+  - **Decided autonomously:** run the full run on ghx4-interactive in ≤ 2 h segments. Every stage resumes from its cache, so a time-out only costs the segment's unfinished stage. This costs about 16 SU per segment (billed 2×), still well under the 100 GPU-h project budget.
+  - `scontrol hold 3662131` keeps the ghx4 job as a backup (its retry 3663961 depends on it).
+  - **sbatch 3663964:** `scripts/full_interactive.slurm`, the full run (TAG=full, 738 questions), ghx4-interactive, 4 GPUs, 2 h.
+  - `READY_full` is created.

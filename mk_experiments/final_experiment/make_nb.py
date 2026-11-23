@@ -38,14 +38,15 @@ N_QUESTIONS = 738
 CONDITIONS = ["none", "helpful", "unhelpful"]
 TAG = "full"                                   # "smoke" for the smoke test: its own cache and results
 COT_ROOT = "/work/nvme/bftu/mkaur2/cot_final"
-CACHE_DIR = f"{COT_ROOT}/cache/{TAG}"
-ACT_DIR = f"{COT_ROOT}/activations/{TAG}"
-RESULTS_DIR = "results" if TAG == "full" else f"results/{TAG}"
 N_GPUS = 4
 FORCE_RERUN = False                            # never regenerates A's runs; only recomputes downstream tables
 """, tags=["parameters"])
 code(r"""
 import os, sys, json, time, glob, random, subprocess, platform
+# Derived from TAG here, not in the parameters cell: papermill injects its values after that cell.
+CACHE_DIR = f"{COT_ROOT}/cache/{TAG}"
+ACT_DIR = f"{COT_ROOT}/activations/{TAG}"
+RESULTS_DIR = "results" if TAG == "full" else f"results/{TAG}"
 FE = os.path.abspath(os.environ.get("FINAL_EXPERIMENT_DIR", "."))
 sys.path.insert(0, FE)
 import numpy as np, pandas as pd

@@ -1,0 +1,36 @@
+{
+ "shard": 2,
+ "n_shards": 4,
+ "n_items": 7,
+ "load_sec": 157.6,
+ "gen_sec": 40.4,
+ "forced_sec": 3.5,
+ "generation": {
+  "n_items": 7,
+  "n_cached": 0,
+  "n_resumed": 0,
+  "n_thinking": 7,
+  "n_replies": 7,
+  "n_no_reply": 0,
+  "gen_tokens": 5146,
+  "sec": 40.4,
+  "tok_per_sec": 127.4
+ },
+ "forced": {
+  "n_runs": 7,
+  "n_prompts": 40,
+  "prompt_tokens": 29557,
+  "sec": 3.5,
+  "prompts_per_sec": 11.5,
+  "rt_check": true
+ },
+ "record_problems": {},
+ "report": "runs: 7\nvalid steps inside thinking: 100.0%  (numbering 1..n in order: 100.0%)\nruns with steps leaking into final output: 0.0%\nparseable answer letter: 100.0%\ntruncated at max_tokens: 0.0%\nsteps per run: median 5.0, range 3-9\ntokens per step: median 70.0, p10 37.0, p90 234.50000000000014, max 974\ntokens per run: median 551, range 272-1757\naccuracy: all 57.1% | none 50.0% | helpful 50.0% | unhelpful 66.7%\nseconds per run (wall, concurrent requests): median 19",
+ "meta": {
+  "vllm_version": "0.26.0",
+  "logprobs_mode": "raw_logprobs",
+  "max_logprobs": 20,
+  "model": "Qwen/Qwen3.8-27B",
+  "max_model_len": 32768
+ }
+}
