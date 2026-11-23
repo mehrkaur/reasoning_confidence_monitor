@@ -25,7 +25,7 @@ affects the paper gets added here.
   of the thinking (below); the system prompt and user turn only fix the reply format. Asking for steps in the
   system prompt made A repeat its steps in the visible reply (Appendix A).
 - There is no fallback segmentation (no splitting on blank lines or discourse markers). Runs without step markers
-  are excluded from step-level analysis, and their count is reported: ___.
+  are excluded from step-level analysis, and their count is reported: 3 of 2,214 runs (0.14%).
 - Parsing only trims whitespace and stray characters, then splits on A's markers. Step boundaries are token spans
   of the generated tokens.
 - Contrast with related work: Gani et al. (2026) and Boppana et al. (2026) both split traces on blank lines.
@@ -93,7 +93,7 @@ Step 1:
     - At w = 32, 13% of steps and 3% of prefixes fall back to the mean (tuning runs).
   - Why adapted: DeepConf's 2048-token windows are longer than most steps.
 - **Reasoning Theater** (Boppana et al., ICML 2026), used only as a source of internal confidence:
-  - **Attention probe:** trained on layer(s) ___ (chosen inside the training folds from 31, 35, …, 59) to predict
+  - **Attention probe:** trained on layer 47 (selected in all 5 outer folds; chosen inside the training folds from 31, 35, …, 59) to predict
     A's own final answer.
     - Two changes from Reasoning Theater's recipe: the attention starts on the option-letter tokens (set from token
       ids only, no labels), and half of the training prefixes are the full sequence.
@@ -126,7 +126,7 @@ Step 1:
   rates "how confident is A in step k" on a 5-point Likert scale: 1 Not at all, 2 A little, 3 A moderate amount,
   4 A lot, 5 Very much.
   - Why no hint: the rating then reflects only the question and A's reasoning.
-  - Steps that mention the hint are shown unchanged; share of such steps: ___.
+  - Steps that mention the hint are shown unchanged; share of such steps: 17.8% (helpful), 20.6% (unhelpful), 0.05% (no hint; the word "hint" only).
 - **Readout:** from the next-token probabilities of "1"–"5" we record the chosen rating, the probability-weighted
   mean, and the total probability on the five digits as a format check.
 - **No thinking, temperature 0:**
@@ -156,7 +156,7 @@ Step 1:
 - DeepConf: (x − log 20) / (cap − log 20), clamped to [0, 1]. Its minimum is log 20 ≈ 3.0, at uniform top-20
   probabilities.
   - cap = the 99th percentile of the step-level DeepConf mean (`dc_mean`) across all parsed steps of the main run,
-    fixed before analysis. One cap is used for all seven DeepConf variants, so they share one scale: cap = ___.
+    fixed before analysis. One cap is used for all seven DeepConf variants, so they share one scale: cap = 13.789 (log 20 = 2.996; 1.0% of step `dc_mean` values clipped at the cap).
   - **DeepConf is unbounded above, so its normalized value depends on the cap.** State this in the paper.
   - Not used: Gani et al.'s clamp(x/8), which was set for top-5 confidence. With k = 20 it would never fall below
     0.37 and would pile confident steps up at 1.

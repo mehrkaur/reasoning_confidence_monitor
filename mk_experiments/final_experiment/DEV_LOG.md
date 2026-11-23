@@ -338,3 +338,18 @@ Inconsistencies and things to watch:
   - `scontrol hold 3662131` keeps the ghx4 job as a backup (its retry 3663961 depends on it).
   - **sbatch 3663964:** `scripts/full_interactive.slurm`, the full run (TAG=full, 738 questions), ghx4-interactive, 4 GPUs, 2 h.
   - `READY_full` is created.
+
+## 2026-11-23 11:45 — main run finished (job 3663964, ghx4-interactive, one segment)
+- Papermill exited 0 at 11:42:39, about 45 min after start. Stage timings: generation + forced 968 s, activations 568 s, judges 684 s, probe 989 s, DeepConf + tables 69 s.
+- **Self-checks (§9):**
+  - parse 99.86% (3 unparsed), answers 99.86%, truncation 0, leakage 0, record problems 0;
+  - accuracy: none 0.833, helpful 0.893, unhelpful 0.820 (helpful ≥ none ≥ unhelpful holds);
+  - table counts match: 14,077 steps; 56,308 judgments = 14,077 × 4; every join key present;
+  - digit_mass mean: gpt-oss-20b 0.9986, 120b 0.9999, ministral 0.9825, small-4 0.9999; every value above 0.9; the isolation assert ran on every prompt;
+  - steps mentioning the hint: helpful 17.8%, unhelpful 20.6%, none 0.05%.
+- **DeepConf cap** = 13.789 (p99 of step `dc_mean`), fixed before analysis; 1.0% of `dc_mean` values clipped.
+- **Probe:** layer 47 selected in all 5 outer folds. Out-of-fold accuracy at predicting A's final answer: 0.875 over all steps, 0.9986 at the last step. 639 fact-pattern groups.
+- Filled in `notes_for_paper.md`: unparsed count, hint-mention share, probe layer, cap.
+- The executed notebook is copied to `results/final_experiment_full_executed.ipynb`.
+- The analytics subagent (Opus) was started at 11:05 on the smoke tables and now runs on the full tables.
+- Next: the Mistral-Small-4 no-thinking ranking (running in the same job), then analysis, then the report. ghx4 job 3662131 is still held as a backup; I'll cancel it now that the run is done.
