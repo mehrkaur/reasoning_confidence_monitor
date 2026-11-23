@@ -14,3 +14,12 @@ export VLLM_HOST_IP=127.0.0.1 VLLM_LOOPBACK_IP=127.0.0.1 MASTER_ADDR=127.0.0.1 G
 export VLLM_USE_FLASHINFER_SAMPLER=0
 export FLASHINFER_WORKSPACE_BASE="$COT_ROOT/jit_cache" TRITON_CACHE_DIR="$COT_ROOT/jit_cache/triton" \
        VLLM_CACHE_ROOT="$COT_ROOT/jit_cache/vllm" TORCHINDUCTOR_CACHE_DIR="$COT_ROOT/jit_cache/inductor"
+# - The module environment points NCCL_NET_PLUGIN at aws-ofi-nccl built for CUDA 12.9; with the cu13 NCCL 2.28.9,
+#   tensor-parallel workers crashed with "free(): double free". Every job is on one node (NVLink), so no network
+#   plugin is needed.
+unset NCCL_NET_PLUGIN NCCL_NET_OFI_PROVIDER
+export NCCL_SOCKET_IFNAME=lo
+# - The Cray/HPC-SDK environment also puts a second libnccl (hpc_sdk comm_libs/nccl) and the aws-ofi plugin on
+#   LD_LIBRARY_PATH; drop them so only the pip NCCL 2.28.9 that torch uses can load.
+export LD_LIBRARY_PATH=$(echo "$LD_LIBRARY_PATH" | tr ':' '\n' | grep -v -E "comm_libs/nccl|aws-ofi-nccl" | paste -sd:)
+export NCCL_CUMEM_ENABLE=0

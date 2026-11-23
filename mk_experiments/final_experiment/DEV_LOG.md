@@ -179,3 +179,56 @@ Inconsistencies and things to watch:
   double-check the storage/time arithmetic.
 - The plan will be saved to `fable_metric_notes.md` (the name fixed by CLAUDE.md) and shown at check-in 2. No
   metric code until it is approved.
+
+## 2026-11-23 00:00–00:45 · Step 5 prep (autonomous; judge and ranking code, no metric code)
+- `src/monitors.py`:
+  - the judge prompt (hint-free question and options, A's thinking from step 1 to step k verbatim, the Likert
+    scale, single digit);
+  - pre-fill `Rating (1-5): ` (gpt-oss: inside the `final` channel);
+  - the isolation assert;
+  - the ranking prompt;
+  - the Likert record (five probabilities, argmax, weighted mean, digit_mass, normalized).
+- `src/vllm_util.py`: offline vLLM with `logprob_token_ids`, for exact probabilities of the listed tokens.
+- `scripts/judge_sample.py`: the format check on all 567 steps of the 90 tuning traces.
+- `scripts/rank_monitors.py`: the strength ranking, run as its own process.
+- Both run in `scripts/monitor_dev.slurm` (interactive, 2 GPUs), as separate processes per monitor.
+- **Environment fixes found along the way:**
+  - **transformers pinned to 5.16.1.** vLLM 0.26 imports `PixtralRotaryEmbedding` for Mistral3, and transformers
+    5.17+ renamed it. 5.16.1 still has it and supports Qwen3.5, Ministral-3 and Mistral-4; the parser tests still
+    pass. (My reinstall ran while dev job 3661967 was running and broke its later steps, so I reran it.)
+  - **Mistral models need `language_model_only=True`**, because the Pixtral image-processor profiling fails
+    otherwise.
+  - **TP=2 crashed with "free(): double free" after NCCL init.** The module environment injects
+    `NCCL_NET_PLUGIN` = aws-ofi-nccl built for cu12.9, plus a second libnccl from the HPC SDK on
+    `LD_LIBRARY_PATH`. Fix in env.sh: unset the plugin, drop both from `LD_LIBRARY_PATH`, set
+    `NCCL_SOCKET_IFNAME=lo` and `NCCL_CUMEM_ENABLE=0`, and add `disable_custom_all_reduce` for Mistral-Small-4.
+    The double free is gone.
+  - Next error: "No model architectures are specified" (vLLM read Mistral's `params.json`). Retrying with
+    `config_format="hf"` (job 3662104).
+  - **Ranking pre-fill bug, fixed:** with `Answer: ` gpt-oss put only 5e-5 of its probability on "A"–"D", because
+    " A" is a single token in its tokenizer. Now `Answer:` is followed by " A"–" D" (Mistral's tekken also has
+    " A" as one token). The bad rankings were deleted and rerun.
+- **Judge format check** (567 tuning steps per monitor; all prompts passed the isolation assert):
+
+| monitor | digit_mass mean (p05) | share > 0.9 | ratings 1/2/3/4/5 | wmean correct vs wrong runs |
+|---|---|---|---|---|
+| gpt-oss-20b | 0.9987 (0.9973) | 100% | 2/61/88/320/96 | 3.93 vs 3.00 |
+| gpt-oss-120b | 0.9999 (0.9996) | 100% | 0/10/19/455/83 | 4.16 vs 3.71 |
+| ministral-14b | 0.984 (0.970) | 100% | 0/37/88/137/305 | 4.34 vs 3.31 |
+| mistral-small-4 | pending (job 3662104) | | | |
+
+- **Strength ranking** (738 no-hint questions, no thinking, greedy; 95% bootstrap CI):
+  - gpt-oss-20b: 53.4% [49.9, 57.0]; letter mass 0.89.
+  - gpt-oss-120b: 54.7% [51.1, 58.3]; letter mass 0.82; the greedy token is a letter 84% of the time.
+  - ministral-14b: 56.5% [52.8, 60.0]; letter mass only 0.47; the greedy token is a letter 28% of the time. To
+    look into: the answer is the argmax over the four letters, but the format is weak.
+  - A (thinking) was ~90% on the tuning set, so every monitor so far is far weaker than A at answering.
+
+## 2026-11-23 00:45 · Step 4 plan received
+- The Opus max-effort plan (2,164 s, 74 tool uses) is saved verbatim in `fable_metric_notes.md`. Its key choices:
+  - DeepConf with 32-token windows, per step and cumulative, excluding the `Step N:` marker tokens;
+  - an attention probe on 8 full-attention layers (31–59), every token, bf16 (~227 GB), with nested 5-fold
+    cross-fitting by uid plus fact-pattern clusters;
+  - forced answering with A's own `</think>\n\nAnswer:` suffix and exact letter logprobs;
+  - record additions: `prompt_ids`, `tok_conf`, `answer_tok`, logprobs-mode metadata.
+- One user decision: a single DeepConf cap vs a cap per variant. **CHECK-IN 2 sent; waiting.**

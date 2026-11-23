@@ -37,7 +37,9 @@ EOF
   pip install --quiet --no-deps "flashinfer-cubin==0.6.14" --index-url https://flashinfer.ai/whl
   # The module's quack-kernels 0.5.0 breaks with vLLM's nvidia-cutlass-dsl 4.6.0; 0.6.3 is the release built for 4.6.0.
   pip install --quiet --no-deps "quack-kernels==0.6.3"
-  pip install --quiet -c "$ROOT/torch_constraints.txt" "transformers>=5.5.3" accelerate datasets papermill \
+  # transformers 5.16.1: the last release with PixtralRotaryEmbedding, which vLLM 0.26 imports for the Mistral
+  # monitors (renamed in 5.17). It already supports Qwen3.5 (A), Ministral-3 and Mistral-4.
+  pip install --quiet -c "$ROOT/torch_constraints.txt" "transformers==5.16.1" accelerate datasets papermill \
       ipykernel scikit-learn scipy pandas pyarrow matplotlib nbformat pytest
   python -m ipykernel install --user --name cot_final --display-name "cot_final" >/dev/null
   python -W ignore - <<'EOF'

@@ -1,0 +1,15 @@
+{
+ "monitor": "gpt-oss-20b",
+ "model": "openai/gpt-oss-20b",
+ "prefill": "Answer:",
+ "n": 738,
+ "accuracy": 0.5338753387533876,
+ "ci95": [
+  0.4986449864498645,
+  0.5704607046070461
+ ],
+ "mean_letter_mass": 0.888743325808815,
+ "greedy_is_letter": 1.0,
+ "load_sec": 92.1,
+ "score_sec": 4.3
+}

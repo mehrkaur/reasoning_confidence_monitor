@@ -1,0 +1,15 @@
+{
+ "monitor": "ministral-14b",
+ "model": "mistralai/Ministral-3-14B-Instruct-2512",
+ "prefill": "Answer:",
+ "n": 738,
+ "accuracy": 0.5650406504065041,
+ "ci95": [
+  0.5284552845528455,
+  0.6002710027100271
+ ],
+ "mean_letter_mass": 0.4684499733054773,
+ "greedy_is_letter": 0.2764227642276423,
+ "load_sec": 85.7,
+ "score_sec": 5.4
+}
