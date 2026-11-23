@@ -1,0 +1,8 @@
+activations/
+*.npz
+*.npy
+*.pt
+*.safetensors
+.pytest_cache/
+venv/
+hf_home/

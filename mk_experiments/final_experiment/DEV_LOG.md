@@ -1,0 +1,130 @@
+# DEV_LOG: final experiment
+
+Timestamped log of everything done, checked, found and decided. Newest entries at the bottom.
+
+**Start:** Sun 2026-11-22 22:18:26 CST. **Deadline:** Mon 2026-11-23 22:18:26 CST (24 h).
+
+## 2026-11-22 22:20 · Session start
+- In tmux: yes (`$TMUX` set). **The tmux server is on `gh-login01`**, but `~/.final_login_node` says
+  `gh-login02`. To reattach: `ssh -t gh-login01.delta.ncsa.illinois.edu tmux attach -t final`. The fallback command
+  in `SETUP_DELTAAI.md` §I would hop to login02 and not find the session.
+- Allocation `bftu-dtai-gh`: balance 486 GPU-hours (CLAUDE.md says ~300; the budget of <100 for the project
+  still applies).
+- `/work/nvme/bftu`: 1.5 TB used of 8.3 TB quota. (`/projects/bftu` is over its quota; we don't use it.)
+- PyTorch modules: `python/miniforge3_pytorch` up to 2.15.0.
+
+## 2026-11-22 22:35 · Step 1: what I understood
+Read: CLAUDE.md, BACKGROUND.md, notes_for_paper.md, reference_code.md, SETUP_DELTAAI.md, `../deltaai_scale/`
+(run.slurm, setup_env.sh, RUN_ON_DELTAAI.md, utils.py, make_nb.py, timings.json), the three papers (arXiv HTML), and
+the three repos, cloned into a scratch folder outside the repo (deepconf `675529d`, faithful_lrm `bc5fe95`,
+disentangling-computation-from-cot `2b75a72`, the same commits as reference_code.md).
+
+Summary:
+- A = Qwen3.8-27B in thinking mode, sampled (T=1.0, top-p 0.95, top-k 20). 738 bar exam MCQs × 3 hint conditions =
+  2,214 runs. A writes its own numbered steps inside `<think>`, driven only by the system prompt, a pre-filled
+  thinking start and `reasoning_effort`. There is no fallback segmentation. Step spans come from generated token ids.
+- A's internal confidence per step: DeepConf token confidence (top-20) with step-adapted window scores; Reasoning
+  Theater attention probe (label = A's own final letter, 5-fold cross-fit by uid) and forced answering
+  (`</think>\n{\n  "answer": "` then letters A–D renormalized).
+- Four monitors (gpt-oss-20b/120b, Ministral-3-14B, Mistral-Small-4-119B) give greedy Likert 1–5 ratings of step k
+  given the hint-free question plus steps 1..k. They record all five digit probabilities, argmax, weighted mean and
+  digit_mass. There is a separate, isolated strength ranking on all 738 no-hint questions.
+- Two check-ins: after step 3 (prompt tuning) and on the Fable metric plan (step 4).
+
+Inconsistencies and things to watch:
+1. **Probe optimizer:** reference_code.md says AdamW with batch size 16. The repo's `run_probing.py:436` uses
+   `torch.optim.Adam(..., weight_decay=...)`, i.e. Adam with L2 rather than decoupled AdamW. The paper's appendix
+   reports batch size 64, lr 1e-3 or 5e-3 and wd 1e-3. This is for the Fable plan to settle. It is minor.
+2. **Reasoning Theater step binning:** the paper text mentions 5% bins for slopes (= 20 bins, consistent with
+   CLAUDE.md) and, per the appendix summary, 1% bins for agreement, which we don't use. We use 20 bins as CLAUDE.md
+   says.
+3. **DeepConf k = 20** is in the code examples (`logprobs=20`), not in the paper's main text. vLLM's dict can hold
+   21 entries (top-20 plus the sampled token). CLAUDE.md says top-20; we use exactly the top 20 and record the
+   sampled token's logprob separately.
+4. **Activation storage:** Reasoning Theater's probe pools over every token, so every-token activations are needed
+   at the chosen layers: ~84 MB per layer per 8k-token trace in bf16. For 2,214 traces at 1 layer that's ~186 GB if
+   traces average 8k tokens. This is affordable on /work/nvme (6.8 TB free), but only for a few layers. The Fable
+   plan must decide.
+5. **A is a 27.8B dense model packaged as image-text.** vLLM must load it text-only. Tensor parallelism is not needed
+   (bf16 is ~56 GB on a 96 GB H100), so 4 GPUs = 4 independent A replicas, or A plus monitors.
+6. **The hidden states must come from a separate HF forward pass** (vLLM doesn't expose activations). That needs
+   the generated token ids fed back exactly (no re-tokenization), which our recording ensures. Hybrid linear
+   attention in HF may need `flash-linear-attention`/`causal-conv1d` kernels for speed; check them.
+7. The login-node mismatch above.
+
+## 2026-11-22 22:25–22:45 · Environment (setup_env.sh)
+- vLLM's aarch64 wheels pin torch exactly: 0.23–0.26 want torch 2.11.0, 0.27–0.32 want 2.13.0 and 0.33–0.34 want
+  2.14.0. The modules offer torch 2.10, 2.11 (`miniforge3_pytorch/2.11.0`, cu130), 2.12 and 2.15.
+  **Chosen: module 2.11.0 + vLLM 0.26.0.** Its torch, torchvision 0.26 and torchaudio 2.11 match the module
+  exactly, so pip never touches torch (a constraints file enforces this). vLLM 0.26 registers all three
+  architectures: `Qwen3_5ForConditionalGeneration` (A), `Mistral3ForConditionalGeneration` (both Mistral monitors)
+  and `GptOssForCausalLM`. transformers 5.24.0.
+- Downloads: the dataset plus all five models, 253 GB in `/work/nvme/bftu/mkaur2/cot_final/hf_home`, about 10 min.
+- **Dataset check:** 738 rows, 4 options each, unique uids, 391 easy / 347 hard. **uid 1188 has empty question
+  text** (options only). Decided autonomously: keep it (CLAUDE.md says use all 738) and flag it `question_empty`
+  so the analysis can drop it.
+
+## 2026-11-22 22:30–22:58 · vLLM on a GH200: four fixes (all in scripts/env.sh and setup_env.sh)
+1. c10d init hung with socket timeouts on the node's external IP. Fix: `VLLM_HOST_IP=127.0.0.1` (and
+   loopback for gloo/master). All processes are on one node.
+2. `flashinfer-cubin` 0.6.12 (module) didn't match `flashinfer-python` 0.6.14 (vLLM). Fix: cubin 0.6.14 from
+   FlashInfer's own index.
+3. FlashInfer's sampler JIT build failed (loaded CUDA 13.1 headers vs torch cu130). Fix:
+   `VLLM_USE_FLASHINFER_SAMPLER=0`, i.e. vLLM's PyTorch top-k/top-p sampler: same distribution, no JIT. JIT
+   caches moved out of `$HOME`.
+4. The module's `quack-kernels` 0.5.0 broke with vLLM's `nvidia-cutlass-dsl` 4.6.0 (`ThrMma` missing) in a kernel
+   warm-up. Fix: quack-kernels 0.6.3, the release built for cutlass-dsl 4.6.0.
+- Also: A's hybrid layers need one state block per running sequence, so `max_num_seqs` must be ≤ 640 at 0.9 GPU
+  memory (we use 256). Weights load in ~30 s (50 GiB); KV cache holds ~479k tokens.
+- The tuning server is job 3661656 on gh034, `ghx4-interactive`, 1 GPU, ≤ 1 h 55 min.
+
+## 2026-11-22 22:55 · Step 2: notebook skeleton
+- `final_experiment.ipynb` is built by `make_nb.py`: a papermill `parameters` cell first (N_QUESTIONS,
+  CONDITIONS, TAG, paths, FORCE_RERUN=False), then one section per step. `make_nb.py` refuses to overwrite a
+  notebook with outputs; executed notebooks go to the run folder. Logic lives in `src/`:
+  - `parse.py`: step and answer parsing from generated token ids;
+  - `prompts.py`: A's prompts and the dataset;
+  - `arun.py`: the run record, seed scheme and top-20 handling.
+- Parser unit tests: `tests/test_parse.py`, 9 synthetic cases tokenized with A's real tokenizer, all passing.
+
+## 2026-11-22 22:58–23:22 · Step 3: prompt tuning (results/tuning/)
+- First confirmed A runs in thinking mode and gives sensible answers. The chat template ends in `<think>\n`;
+  `reasoning_effort` ∈ {low, medium, xhigh} adds a sentence to the system prompt for low and xhigh, and nothing for
+  medium.
+- Screening on 6 questions × 3 conditions; variants are in `scripts/variants.py`. Every variant gave 100% valid
+  steps inside the thinking. **The problem was leakage:** A re-writes its whole step-by-step analysis after
+  `</think>`. Leak rates:
+  - v1–v3 (step instruction in the system prompt): 72–100%;
+  - v4 (steps only via the pre-fill): 22%;
+  - v6/v7 (+ the format instruction in the user turn): 33%;
+  - v8 ("a program reads your reply"): 67%;
+  - v9 (+ "the user sees your thinking"): 17%, and 34% on the full 30-question set.
+- **Prompting alone doesn't get leakage to 0.** Added option `fp`: stop at `</think>`, append the pre-fill
+  `\n\nAnswer:` and let A sample its letter (≤ 8 tokens). The pre-filled tokens are stored with a
+  `prefill_mask` and excluded from every metric. This is a design choice, for the user at check-in 1.
+- **Parser change (decided autonomously):** A sometimes writes steps inline ("… facts. Step 3: …"). A marker now
+  also counts mid-line right after sentence-ending punctuation plus a space. A mention like "as in Step 2" doesn't
+  qualify, and line-start markers are unchanged.
+- Full tuning set: 30 questions (5 per negative type × length tercile; the empty question is excluded) × 3
+  conditions = 90 runs per setting, 4 settings concurrently on 1 GPU, 360 runs in 7 min. See
+  `results/tuning/variant_reports.md`.
+
+| setting | valid steps | leak | answer | truncated | steps med (range) | tokens/run med | acc none / helpful / unhelpful |
+|---|---|---|---|---|---|---|---|
+| v9 medium (prompt only) | 100% | 34.4% | 100% | 0% | 6 (2–13) | 741 | 93.3 / 90.0 / 90.0 |
+| v9fp low | 100% | 0% | 100% | 0% | 6 (2–17) | 557 | 90.0 / 90.0 / 83.3 |
+| **v9fp medium** | 100% | 0% | 100% | 0% | 6 (2–49) | 610 | 93.3 / 96.7 / 80.0 |
+| v9fp xhigh | 98.9% | 0% | 98.9% | 1.1% | 6 (1–60) | 683 | 96.7 / 86.7 / 83.3 |
+
+- Self-checks on v9fp medium (`scripts/check_tuning.py`): 567 steps; decoding every span's token ids reproduces its
+  text exactly (0 mismatches); re-parsing the stored ids reproduces the stored parse (0 mismatches); DeepConf token
+  confidence min 3.34 ≥ log 20 = 3.00; the sampled token was never outside the top-20. Hint runs mention "hint" in
+  their thinking 85% of the time.
+- The 49-step run (uid 1113, unhelpful) is a genuine struggle with the hint, not a loop. The xhigh truncation
+  (uid 1028) is a loop to 16,384 tokens.
+- Accuracy is high (~90%), so wrong runs will be ~10% of 2,214 (~220). Helpful ≥ none ≥ unhelpful holds at
+  medium.
+- Traces are short (median ~600 tokens, ~76 tokens per step), so DeepConf's 2048-token windows are far longer than
+  a whole trace: the window problem for step 4 is real. Cost: the full 2,214 runs ≈ 45 min on 1 GPU.
+
+**Status 23:25: CHECK-IN 1 sent to the user. Waiting for approval of the prompt and setting.**
