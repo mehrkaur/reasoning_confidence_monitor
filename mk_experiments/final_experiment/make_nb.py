@@ -77,7 +77,7 @@ right after generation, on the same engine (`fable_metric_notes.md` §4).
 code(r"""
 t0 = time.time()
 need_gen = [it for it in ITEMS if not agen.is_done(CACHE_DIR, *it)]
-need_fa = [it for it in ITEMS if not os.path.exists(f"{FORCED_DIR}/{it[0]}_{it[1]}.json")]
+need_fa = [it for it in ITEMS if not os.path.exists(f"{FORCED_DIR}/{it[0]}_{it[1]}.forced.json")]
 print(f"to generate: {len(need_gen)} runs; to score forced answers: {len(need_fa)}")
 if need_gen or need_fa:
     run_parallel([{"name": f"gpu{i}", "gpus": str(i),
@@ -114,7 +114,7 @@ md("## Step 4: activations for the attention probe (HF forward pass; 8 layers, e
 code(r"""
 t0 = time.time()
 from src.activations import act_path
-need_act = [it for it in ITEMS if runs.set_index(["uid", "condition"]).loc[it, "answer_ok"]
+need_act = [it for it in ITEMS if runs.set_index(["uid", "condition"]).loc[it, "parsed_ok"]
             and not os.path.exists(act_path(ACT_DIR, *it))]
 print(f"activations to extract: {len(need_act)}")
 if need_act:
@@ -162,9 +162,11 @@ if FORCE_RERUN or not os.path.exists(f"{PROBE_DIR}/probe_steps.parquet"):
                   {"name": "shuffled", "gpus": "1", "cmds": [pcmd("shuffled")]},
                   {"name": "baselines", "gpus": "", "cmds": [pcmd("baselines")]}], LOG_DIR, "probe")
 TIM.record("probe_cv", t0)
-probe_steps = pd.read_parquet(f"{PROBE_DIR}/probe_steps.parquet")
+probe_steps = pd.read_parquet(f"{PROBE_DIR}/probe_steps.parquet").drop(columns=["tag"], errors="ignore")
+shuf_steps = pd.read_parquet(f"{PROBE_DIR}/shuffled_steps.parquet").drop(columns=["tag", "cv_fold"], errors="ignore")
+base_steps = pd.read_parquet(f"{PROBE_DIR}/baselines.parquet").drop(columns=["tag", "cv_fold"], errors="ignore")
 probe_summary = json.load(open(f"{PROBE_DIR}/probe_summary.json"))
-print(json.dumps({k: v for k, v in probe_summary.items() if not isinstance(v, (list, dict)) or k == "chosen_layers"}, indent=1, default=str)[:2000])
+print(json.dumps({k: v for k, v in probe_summary.items() if not isinstance(v, (list, dict)) or k == "selected_layer"}, indent=1, default=str)[:2000])
 """)
 
 md("## Step 4: DeepConf (CPU), forced-answer table, and the single DeepConf cap")
@@ -189,16 +191,18 @@ code(r"""
 t0 = time.time()
 struct = V.structure_frame(CACHE_DIR, ITEMS)
 text = T.step_text_frame(CACHE_DIR, ITEMS)
-steps = T.merge_steps([struct, text, dc, fa, probe_steps])
+steps = T.merge_steps([struct, text, dc, fa, probe_steps, shuf_steps, base_steps])
 for c in ["fa_conf", "probe_conf"]:
     if c in steps:
         steps[c + "_norm"] = steps[c]                 # already probabilities on [0, 1]
 monitors = sorted(judgments["monitor"].unique())
 chk_tables = T.checks(runs, steps, judgments, [m.key for m in M.MONITORS])
 print(json.dumps(chk_tables, indent=1, default=float))
-methods = {"probe": "probe_hit", "forced": "fa_hit"}
+methods = {"probe": "probe_hit", "forced": "fa_hit", "shuffled_probe": "shuf_hit",
+           **{c[5:-4]: c for c in steps.columns if c.startswith("base_") and c.endswith("_hit")}}
 val = V.accuracy_table(steps, methods)
 val.to_csv(f"{RESULTS_DIR}/validity_by_bin.csv", index=False)
+V.accuracy_table(steps, methods, by="condition").to_csv(f"{RESULTS_DIR}/validity_by_bin_condition.csv", index=False)
 print(val.head(40).to_string())
 runs.drop(columns=["gen_token_ids", "prompt_token_ids"]).to_parquet(f"{RESULTS_DIR}/runs.parquet", index=False)
 runs[["uid", "condition", "negative_type", "gen_token_ids", "prompt_token_ids"]].to_parquet(f"{CACHE_DIR}/runs_token_ids.parquet", index=False)
