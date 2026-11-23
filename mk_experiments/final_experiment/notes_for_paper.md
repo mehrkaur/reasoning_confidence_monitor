@@ -79,11 +79,27 @@ Step 1:
 ## Internal confidence measures (A's own signals)
 - **DeepConf** (Fu et al., ICLR 2026): token confidence C_i = −(1/k) Σ_{j=1..k} log P_i(j) over the top k = 20
   tokens.
-  - DeepConf's window and trace scores (group, bottom-10%, lowest, tail) are adapted to steps as follows: ___ (from
-    `fable_metric_notes.md`).
+  - DeepConf's window and trace scores (group, bottom-10%, lowest, tail) are adapted to steps as follows:
+    - Window w = 32 tokens (about the 10th percentile of step length) instead of 2,048. At 2,048 every step and 94–98%
+      of whole traces are shorter than the window, so every windowed score would fall back to the plain mean.
+    - DeepConf's own rules apply inside the span being scored: stride-1 windows; bottom-10% = mean of the lowest
+      max(1, int(0.1 · n_windows)) window means; a span shorter than the window returns its mean; tail = the last
+      32 tokens.
+    - Per step: step mean (DeepConf's group confidence with the step as the group), bottom-10%, lowest window and
+      tail over the step's own tokens.
+    - Cumulative over steps 1..k: mean, bottom-10% and lowest window. Windows may cross step boundaries; at the last
+      step these equal DeepConf's trace-level scores.
+    - A's `Step N:` marker tokens are excluded (only steps 2..n have them).
+    - At w = 32, 13% of steps and 3% of prefixes fall back to the mean (tuning runs).
   - Why adapted: DeepConf's 2048-token windows are longer than most steps.
 - **Reasoning Theater** (Boppana et al., ICML 2026), used only as a source of internal confidence:
-  - **Attention probe:** trained on layer(s) ___ to predict A's own final answer. A's confidence at step k = the
+  - **Attention probe:** trained on layer(s) ___ (chosen inside the training folds from 31, 35, …, 59) to predict
+    A's own final answer.
+    - Two changes from Reasoning Theater's recipe: the attention starts on the option-letter tokens (set from token
+      ids only, no labels), and half of the training prefixes are the full sequence.
+    - Why: with the original recipe the probe memorized the training questions and scored at chance on 375 tuning
+      runs (0.26 at the last step; shuffled-label control 0.24). With the changes it reached 1.00 at the last step and
+      0.80 at the first (shuffled control 0.21). A's confidence at step k = the
     probe's probability on A's eventual answer at the end of step k.
   - **Forced answering:** after step k, close the thinking and read A's probability over A–D. Confidence = the
     probability on A's eventual answer.
