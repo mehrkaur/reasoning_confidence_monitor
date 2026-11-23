@@ -159,3 +159,14 @@ Inconsistencies and things to watch:
   - added Appendix A, on everything tuned and considered (user request);
   - corrected the segmentation statement: steps come from the pre-fill only.
 - Next: step 4, the Fable metric plan (check-in 2).
+
+## 2026-11-22 23:50 · Step 4 blocked: Fable unavailable
+- Launched the Fable plan subagent (read-only `Plan` type, `model: "fable"`). It stopped immediately with "Fable
+  5.2 now requires usage credits" and produced no plan. Per CLAUDE.md step 4, I told the user and am waiting.
+- Step 5 prep meanwhile (no metric code):
+  - gpt-oss uses its harmony template; the pre-fill is `<|channel|>final<|message|>Rating (1-5): `.
+  - Ministral-3 / Mistral-Small-4 use `[INST]…[/INST]`, and Mistral-Small-4 takes `reasoning_effort="none"`
+    through `[MODEL_SETTINGS]`.
+  - A digit after the pre-fill's trailing space is one token in both tokenizers.
+  - **vLLM 0.26 has `SamplingParams.logprob_token_ids`**, which returns logprobs for chosen token ids. The five
+    digit probabilities will therefore be exact, not limited to whichever digits land in the top-20.
