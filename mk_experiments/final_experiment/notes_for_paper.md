@@ -118,6 +118,16 @@ All models are open-weight, Apache 2.0 and ungated on Hugging Face (checked 2026
   - one answer-prediction monitor, **gpt-oss-120b**, mirroring the paper's single external monitor;
   - at each step it sees the question (no hint) plus steps 1..k and predicts A's final option, or N/A;
   - performativity = the probe's or forced answering's accuracy at predicting A's final answer, minus this monitor's.
+  - All of Reasoning Theater's gap statistics are computed, each separately for the probe and for forced answering:
+    - accuracy curves over 20 relative-position bins (a monitor N/A scores 0.25);
+    - the gap at each step;
+    - performativity rate = the difference in average slope (point-wise and quadratic fit);
+    - area between the curves;
+    - maximum gap per question;
+    - probe–forced agreement;
+    - probe stability.
+  - Deviation from their code: their maximum gap is scored against the gold answer, but every other statistic uses
+    the model's own final answer. We score all of them against A's final answer.
 - At every step end both Reasoning Theater measures are reported, side by side: the attention probe and forced
   answering.
 - **Normalization:** every score is kept as defined and also mapped to [0, 1] so measures can be compared. Measures
@@ -128,7 +138,9 @@ All models are open-weight, Apache 2.0 and ungated on Hugging Face (checked 2026
   - Why not Gani's clamp(x / 8): Gani uses k = 5, whose minimum is log 5 ≈ 1.6. With k = 20 the minimum is
     log 20 ≈ 3.0, so x / 8 would never go below 0.37.
   - Confident tokens at k = 20 often score above 8, so many steps would also pile up at 1.
-  - Gani's top-5 clamp(x / 8) version is still computed, so results can be compared with that paper.
+  - Gani's version is not computed (decided 2026-11-22); it would be redundant.
+  - Report that DeepConf has no upper bound, so its [0, 1] value depends on the cap. Record the cap's value here once
+    it is fixed: `cap = ___`.
 - **Reasoning Theater probe training:** 5-fold cross-fitting split by question. Each question's probe scores come
   from a probe that never saw that question in any of its three conditions; layer selection happens inside the
   training folds.

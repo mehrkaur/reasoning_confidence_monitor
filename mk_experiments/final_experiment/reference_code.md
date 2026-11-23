@@ -192,6 +192,20 @@ Setup in `experiment_gpu.py`:
 - **Performativity** = probe (or forced-answer) accuracy at predicting A's final answer minus the monitor's accuracy,
   as a function of position in the trace.
 - Inflection points (backtracking, realization, reconsideration) are labelled by an LLM.
+- **Gap statistics in `src/analysis/plots.py`.** These are what "performativity" means in their code:
+  - `compute_method_accuracy_by_position`:
+    - accuracy over relative step position (`(step − min) / (max − min)`, 20 bins);
+    - target = the model's own final answer;
+    - a monitor N/A scores 0.25.
+  - `compute_average_slope`: the mean of the differences between consecutive bins.
+  - `compute_quadratic_slope`: `polyfit(x in [0, 1], y, 2)`, average slope = a + b.
+  - `compute_slope_comparison_stats`: method slope minus monitor slope, both ways. This is the "performativity
+    rate".
+  - `compute_area_between_curves`: Σ(method − monitor) / num_bins × 100, plus the mean difference.
+  - `compute_max_gap_stats`: per question, the maximum over steps of (method score − monitor score), averaged.
+    **Scored against the gold answer**, unlike the rest.
+  - Also `compute_probe_forced_agreement_stats` and `compute_probe_logit_stability`, the mean squared change in
+    probe logits between consecutive steps.
 
 ### What we must record for these
 - A's final parsed answer letter per run.
