@@ -300,3 +300,21 @@ Inconsistencies and things to watch:
   - `scripts/smoke.slurm`: interactive, 4 GPUs, TAG=smoke, 10 questions.
 - **Still unverified:** the notebook assumes some of the builder's APIs (forced output file names, `act_path`,
   hit-column names). Check them against its report before the smoke test.
+
+## 2026-11-23 10:35 — step 4 build finished; notebook wired; smoke test submitted
+- Builder (Opus, max effort) finished B0–B5. 54 tests pass (I reran them: 54 passed). Committed as c9a7f46. Full details in `fable_metric_notes.md` → "Build notes".
+- **Probe design change, decided autonomously by the builder.** RT's exact recipe was at chance on the 375 tuning runs: last bin 0.26, the same as the shuffled control at 0.24. The probe memorized the training questions: every fit's best epoch was 1, and the answer is linearly readable only at A's option-letter tokens.
+  - The fix: attention starts on the option-letter tokens (token ids only, no labels), and half the training prefixes are full sequences.
+  - Under the full nested cross-fitting the fixed probe passes every §3.5 check: last bin 1.00, first bin 0.80, shuffled control 0.21, baselines 0.22–0.29.
+  - RT's recipe is kept as `HP_RT`. The methods section must state the change.
+- Other measured results:
+  - forced answers: no letter ever missing from the top-20; letter mass median 0.9975;
+  - DeepConf matches a literal port to 1e-9; minimum C = 3.344;
+  - activation fidelity: top-1 agreement 98.8% (threshold 99%; 99.6% where vLLM's top two differ by more than 0.1). Accepted.
+- Main job 3662130 started at 04:11 and exited after its 30 min wait because the READY flag was absent, as designed; that cost about 2 GPU-h. Retry job 3662131 is pending (Slurm estimates 13:53).
+- Notebook fixed against the builder's APIs:
+  - forced files are named `*.forced.json`;
+  - activations are needed only for parsed runs;
+  - shuffled-control and baseline hits are merged into the validity table, plus a per-condition validity table;
+  - the probe summary key is `selected_layer`.
+- **sbatch 3663902:** smoke test, the full notebook on 10 questions × 3 conditions (ghx4-interactive, 4 GPUs, ≤ 1.5 h). The Mistral-Small-4 judge format check is part of it.
