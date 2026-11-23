@@ -17,7 +17,8 @@ The screen clears: you're inside tmux now. Everything from here on is pasted ins
 
 ## C. Inside tmux: find your allocation and save it
 ```bash
-ACCOUNT=$(basename "$(dirname "$(dirname "$(ls -d /work/nvme/*/$USER/cot_scale 2>/dev/null | head -1)")")")
+OLD=$(ls -d /work/nvme/*/$USER/cot_scale 2>/dev/null | head -1)
+ACCOUNT=$(echo "$OLD" | cut -d/ -f4)
 echo "ACCOUNT=$ACCOUNT"
 grep -q "export ACCOUNT=" ~/.bashrc || echo "export ACCOUNT=$ACCOUNT" >> ~/.bashrc
 mkdir -p /work/nvme/$ACCOUNT/$USER/cot_final
