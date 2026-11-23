@@ -109,6 +109,32 @@ All models are open-weight, Apache 2.0 and ungated on Hugging Face (checked 2026
   - Practical reason as well: a single-digit answer can be read from one next-token distribution. A 0–1 number spans
     several tokens ("0", ".", "7"), so it has no clean probability-weighted readout.
 
+## Measures in scope (decided 2026-11-22)
+
+- Only these: DeepConf metrics, Reasoning Theater metrics (attention probe; forced answering), and the four monitors'
+  Likert ratings.
+- The earlier pilot's mean token probability, old forced-answer measure and correctness probe are **not** included.
+- Performativity (Reasoning Theater) is pending the user's decision.
+- **Normalization:** every score is kept as defined and also mapped to [0, 1] so measures can be compared. Measures
+  with unbounded raw ranges are flagged, because their normalization is less meaningful. DeepConf token confidence
+  is bounded below by log k and unbounded above; Likert, probe and forced-answer probabilities are bounded.
+- **Reasoning Theater probe training:** 5-fold cross-fitting split by question. Each question's probe scores come
+  from a probe that never saw that question in any of its three conditions; layer selection happens inside the
+  training folds.
+
+## Monitor strength ranking (decided 2026-11-22)
+
+- Each monitor answers all 738 questions without a hint, directly (no thinking), at temperature 0. Its accuracy is
+  compared with A's no-hint accuracy.
+- **The ranking is entirely separate from the experiment:**
+  - separate process and model instance;
+  - no shared cache;
+  - no ranking question, answer or output ever enters a judge prompt;
+  - every judge call is a fresh single-turn prompt.
+
+  This is checked automatically in the code.
+- Limitation: pretraining contamination with bar exam questions can't be ruled out for any model.
+
 ## Step segmentation (decided 2026-11-22)
 
 - The model itself splits its thinking into steps. This is done only through the system prompt, possibly together

@@ -9,7 +9,7 @@ Companion files:
 - `reference_code.md`: how DeepConf, Gani et al. and Reasoning Theater compute their metrics, read from their code.
 - `../PROGRESS.md`: the session log for all iterations.
 
-**Precedence:** where this file disagrees with `../CLAUDE.md`, this file wins inside `final_experiment/`. That
+**Precedence:** `CLAUDE.md` in this folder is the operating spec and wins over this file if they ever disagree. Both win over `../CLAUDE.md` inside `final_experiment/`. That
 CLAUDE.md was written for the small local pilot, so its lineup, its "runs on the Mac" rules and its small defaults
 don't apply here.
 
