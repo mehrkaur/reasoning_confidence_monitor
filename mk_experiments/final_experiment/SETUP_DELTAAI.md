@@ -31,14 +31,7 @@ accounts
 ```bash
 mkdir -p ~/.ssh && chmod 700 ~/.ssh
 [ -f ~/.ssh/gh_rcm ] || ssh-keygen -t ed25519 -f ~/.ssh/gh_rcm -N "" -C deltaai-rcm
-grep -q "gh_rcm" ~/.ssh/config 2>/dev/null || cat >> ~/.ssh/config <<'EOF'
-Host github.com
-  HostName ssh.github.com
-  Port 443
-  User git
-  IdentityFile ~/.ssh/gh_rcm
-  IdentitiesOnly yes
-EOF
+grep -q "gh_rcm" ~/.ssh/config 2>/dev/null || printf 'Host github.com\n  HostName ssh.github.com\n  Port 443\n  User git\n  IdentityFile ~/.ssh/gh_rcm\n  IdentitiesOnly yes\n' >> ~/.ssh/config
 chmod 600 ~/.ssh/config
 echo; echo "Copy the next line into GitHub:"; cat ~/.ssh/gh_rcm.pub
 ```
