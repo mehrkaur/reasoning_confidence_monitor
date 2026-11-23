@@ -170,3 +170,12 @@ Inconsistencies and things to watch:
   - A digit after the pre-fill's trailing space is one token in both tokenizers.
   - **vLLM 0.26 has `SamplingParams.logprob_token_ids`**, which returns logprobs for chosen token ids. The five
     digit probabilities will therefore be exact, not limited to whichever digits land in the top-20.
+
+## 2026-11-23 00:00 · Step 4: the user chose Opus instead of Fable
+- The user has no Fable credits. They asked for Opus on step 4, at max reasoning effort, checking its own work.
+- Launched a read-only `Plan` subagent with `model: "opus"` and `effort: "max"`. It was given the same
+  requirements as the Fable plan, plus a required self-review pass: re-verify definitions against the reference
+  code with file:line, re-measure the quoted numbers, check the recorded fields and the cross-fit leakage, and
+  double-check the storage/time arithmetic.
+- The plan will be saved to `fable_metric_notes.md` (the name fixed by CLAUDE.md) and shown at check-in 2. No
+  metric code until it is approved.
