@@ -150,3 +150,10 @@ Then scale up.
     condition is dropped. The papers behind the Likert choice are still to be named by the user.
   - Likert kept: cited to Marashian et al. 2026 (Likert better calibrated than 0–1), G-Eval 2023 (1–5 with
     probability weighting) and Wang et al. 2025 (mean over mode). Details in `notes_for_paper.md`.
+
+## Update 2026-11-22 (end of day): final_experiment ready to hand to DeltaAI
+- `final_experiment/CLAUDE.md` is the operating spec for the DeltaAI Claude; `SETUP_DELTAAI.md` has the user's
+  copy-paste setup steps.
+- `BACKGROUND.md` now covers only history and lessons. `notes_for_paper.md` holds only facts for the paper, with
+  `___` blanks to fill. `reference_code.md` marks which parts of the three papers are used.
+- **Next step:** the user runs `SETUP_DELTAAI.md` and starts the DeltaAI Claude.

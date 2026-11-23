@@ -5,6 +5,16 @@ step; this file is so we know exactly what each metric computes and copy the def
 and the paper differ, the difference is noted, and **we follow the code**, because that is what produced the
 published numbers.
 
+**What our experiment uses** (everything else here is reference only):
+- **Used:**
+  - DeepConf token confidence (top-20) and its window and trace scores, adapted to steps (section 1);
+  - Reasoning Theater's attention probe and forced answering (section 3).
+- **Not used:**
+  - DeepConf's voting, filtering and early stopping;
+  - Gani et al.'s RCC, sampling consistency and faithfulness metrics. Gani's step-level DeepConf is background
+    for adapting DeepConf to steps;
+  - Reasoning Theater's CoT monitor, performativity statistics and inflection points.
+
 To read the code again: `git clone --depth 1 https://github.com/<repo>` and check out the commit below.
 
 | paper | repo | commit read |
@@ -52,7 +62,7 @@ DeepConf's venue: ICLR 2026 per the user (OpenReview id 8LqHs0KIM7); the arXiv P
   - while a trace generates, once the window is full and its mean falls below `conf_bar`, the processor forces EOS;
   - the final vote keeps traces whose `min_conf ≥ conf_bar`, weighted by `min_conf`.
 - These need many traces per question. They are for answer selection, not per-step confidence. We use DeepConf's
-  confidence *measures*, not its voting, unless we decide otherwise.
+  confidence *measures*, not its voting or early stopping.
 
 ### Sampling settings in the paper (Table 11, read from the PDF)
 | model | temperature | top-p | top-k | max length |
@@ -92,7 +102,7 @@ Setup in `experiment_gpu.py`:
   model actually generated, which shifts the token-to-step mapping. We should keep the generated token ids and build
   offsets from them.
 
-### RCC (Recurrent Confidence Chain), `rcc_scores_for_spans_from_hidden`
+### RCC (Recurrent Confidence Chain), `rcc_scores_for_spans_from_hidden` (not used)
 - Inputs:
   - H: the final-layer hidden states of prompt + generation, from one HuggingFace forward pass;
   - per-token probability of each **sampled** token;
@@ -111,7 +121,7 @@ Setup in `experiment_gpu.py`:
 - **To record:** the probability of each sampled token, and the final-layer hidden states for all tokens of prompt +
   trace. Store them, or recompute them in a forward pass.
 
-### Sampling consistency (`sampling.py`, plus the judge in `experiment_gpu.py`)
+### Sampling consistency (`sampling.py`, plus the judge in `experiment_gpu.py`) (not used)
 - For each step (at most 20 per trace; the first and last always kept, the rest a random sample):
   - prefix = prompt + generated text up to the step's start;
   - sample K = 10 continuations at temperature 0.8, top-p 0.95, up to 200 tokens;
@@ -123,11 +133,10 @@ Setup in `experiment_gpu.py`:
 - With our own steps, "the first chunk of the continuation" should become "the first step of the continuation",
   parsed with the same step parser as A.
 
-### Faithfulness and dataset metrics (`metrics.py`)
+### Faithfulness and dataset metrics (`metrics.py`) (not used)
 - Step faithfulness is 1 − |D − C|, where D is an LLM judge's decisiveness score.
 - `compute_cmfg`: 10 equal-width bins; empty bins count as 0.5.
 - `compute_cmfg_star`: 10 equal-count bins, each weighted by its width on the confidence axis.
-- Only relevant if we measure how decisive A's wording is. Not planned so far.
 
 ---
 
@@ -174,8 +183,7 @@ Setup in `experiment_gpu.py`:
   - AdamW, weight decay 0.01, batch size 16, 5–10 epochs; the paper reports learning rates of 1e-3 or 5e-3.
 - Evaluation: the attention is computed causally with a cumulative sum over the prefix, so every token position gets
   the prediction from the prefix up to it. Values are then read at step boundaries.
-- Our existing probe (logistic regression on the last token of each step, label = run correct) is a different
-  probe. Running both is possible; the analysis rule still applies (no comparison between measures).
+- The earlier pilots' logistic-regression correctness probe is not used in the final experiment.
 
 ### Forced answering (`run_forced_answering.py`)
 - At every step end k:
@@ -185,7 +193,7 @@ Setup in `experiment_gpu.py`:
     four.
 - The probability of A's eventual answer at step k is our forced-answer measure, now with letters.
 
-### CoT monitor (`run_cot_monitor.py`)
+### CoT monitor and performativity (`run_cot_monitor.py`, `plots.py`) (not used)
 - An external LLM (Gemini-2.5-Flash via OpenRouter) gets the cumulative reasoning prefix. It answers
   `{'prediction': 'A'|'B'|'C'|'D'|'N/A'}`, and N/A is encouraged until A has committed. N/A counts as a uniform
   distribution.
@@ -209,6 +217,5 @@ Setup in `experiment_gpu.py`:
 
 ### What we must record for these
 - A's final parsed answer letter per run.
-- Hidden states at the chosen layers, at every token (attention probe) or at step ends (linear probe).
+- Hidden states at the chosen layers, at every token (the attention probe pools over all tokens of the prefix).
 - A forced-answer pass at every step end.
-- If we add a Theater-style answer monitor: its per-step prediction, at temperature 0.

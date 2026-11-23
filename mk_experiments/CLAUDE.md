@@ -183,4 +183,4 @@ Iterations, oldest first:
 - `first_tests/`: local smoke run on the Mac with smaller models (Oct 24). See `first_tests/RESULTS.md`.
 - `colab_t4/`: Colab T4 run with the CLAUDE.md lineup, one question (Nov 5). See `colab_t4/README.md`.
 - `deltaai_scale/`: the same experiment on 2000 GSM8K questions on DeltaAI (Nov 17). See `deltaai_scale/RUN_ON_DELTAAI.md` and `deltaai_scale/results/scaled_summary_n2000.pdf`.
-- `final_experiment/`: the actual experiment (started Nov 22). **It has its own rules:** read `final_experiment/BACKGROUND.md`, which overrides this file inside that folder.
+- `final_experiment/`: the actual experiment (started Nov 22). **It has its own rules:** `final_experiment/CLAUDE.md` overrides this whole file inside that folder (models, local-only rules, defaults, phases).

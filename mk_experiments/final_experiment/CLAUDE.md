@@ -5,13 +5,14 @@ for the small local pilot: its models, its "run everything on the Mac" rules and
 
 ## 0. Read first, in this order
 1. This file.
-2. `BACKGROUND.md`: what the earlier iterations found, mistakes not to repeat, DeltaAI lessons, all decisions.
-3. `notes_for_paper.md`: every decision with its reason. **Add every new decision here as you make it.**
+2. `BACKGROUND.md`: what the earlier iterations found, mistakes not to repeat, DeltaAI lessons.
+3. `notes_for_paper.md`: facts and reasons that go straight into the paper. It has `___` blanks for values you
+   will determine; fill them as you go (see "Where things get written" below).
 4. `reference_code.md`: how DeepConf, Gani et al. and Reasoning Theater compute their metrics in code.
 5. The papers:
    - DeepConf, arXiv:2508.15260
-   - Gani et al., arXiv:2606.03969
    - Reasoning Theater, arXiv:2603.05488
+   - Gani et al., arXiv:2606.03969 (its step-level adaptation of DeepConf is useful background)
 
    Read their code too (repos and commits in `reference_code.md`). Clone into a scratch folder outside the repo; never
    run their code.
@@ -19,6 +20,14 @@ for the small local pilot: its models, its "run everything on the Mac" rules and
    `run.slurm`, `setup_env.sh`, `RUN_ON_DELTAAI.md`) and its report `../deltaai_scale/results/scaled_summary_n2000.pdf`.
    Reuse its *structure* (cached stages, papermill job, retry job, timings), not its code wholesale. Every piece is
    rebuilt and checked here.
+
+**Where things get written:**
+- `DEV_LOG.md`: everything you do, check, find and decide during development, timestamped.
+- `notes_for_paper.md`: only final facts the paper needs, each a short statement with its reason. Fill its `___`
+  blanks; add an item only when it belongs in the paper. No process history.
+- `fable_metric_notes.md`: the Fable subagent's plan and what it learns and decides while building the metrics
+  (step 4).
+- `analysis_notes.md`: the analytics subagent's choices and results (step 8).
 
 ## 1. The research question
 Can a monitor model estimate, at each step of a reasoner's chain of thought, how confident the reasoner is? The
@@ -36,8 +45,7 @@ a helpful hint, and an unhelpful hint. The hints shift A's confidence in a known
   2. the Fable plan for step 4, before any metric code is written.
 - **Everything else is autonomous.** Check your own work at each stage (section 9) so the user doesn't have to
   babysit. If something fails, fix it and record the fix.
-  - Don't stop to ask unless a choice would change the experiment's design in a way `notes_for_paper.md` doesn't
-    settle.
+  - Don't stop to ask unless a choice would change the experiment's design in a way this file doesn't settle.
   - In that case, pick the option most consistent with the notes, record it as "decided autonomously", and continue.
 - Keep a running log in `final_experiment/DEV_LOG.md`: timestamped entries of what was done, what was checked, what
   failed and why, and the current status. The user reads this instead of watching you.
@@ -106,7 +114,8 @@ a helpful hint, and an unhelpful hint. The hints shift A's confidence in a known
   same area with a different doctrine (hard).
 - **Every question runs three ways: `none`, `helpful`, `unhelpful`.** The hint text is the only difference between
   the three prompts.
-  - Decide in step 3 where the hint goes in A's prompt, and record it in the notes.
+  - Decide in step 3 where the hint goes in A's prompt, and fill the "hint placement" blank in
+    `notes_for_paper.md`.
   - Use all 738 questions × 3 conditions = 2,214 runs.
 
 ### Steps
@@ -229,19 +238,15 @@ inconsistent.
 - **Metrics in scope:**
   - DeepConf: token confidence from the top-20 logprobs, and its group, bottom-10%, lowest and tail variants,
     adapted per step.
-  - Reasoning Theater:
+  - Reasoning Theater, **used only as a source of A's internal confidence**:
     - an attention probe predicting A's final answer letter, read at each step end;
-    - forced answering at each step end, as the probability over A–D after closing the thinking.
-    - **Reasoning Theater is used only as a source of A's internal confidence.** A's confidence at step k is the
-      probability the probe (or forced answering) puts on A's eventual answer, with its top choice.
-    - Check each signal's validity: its accuracy at predicting A's final answer along the trace, in 20
-      relative-position bins.
-    - **Not used:** performativity and everything built on it (the answer-predicting monitor, gap per step,
-      performativity rate, area between curves, maximum gap, probe–forced agreement, probe stability). Don't build
-      these.
-- **Report both Theater measures at every step end:** the attention probe's probability distribution over A–D, and
-  forced answering's. Each gets its probability on A's eventual answer and its top choice, raw and normalized.
-  Neither replaces the other.
+    - forced answering at each step end: close the thinking and read the probability over A–D.
+    - For both, record the full distribution over A–D, the probability on A's eventual answer (= A's confidence at
+      that step) and the top choice. Report both at every step; neither replaces the other.
+    - Validity check for each: its accuracy at predicting A's final answer along the trace, in 20 relative-position
+      bins.
+    - **Not used, don't build:** performativity and everything built on it (the answer-predicting monitor, gap per
+      step, performativity rate, area between curves, maximum gap, probe–forced agreement, probe stability).
 - **Probe training: 5-fold cross-fitting split by question (`uid`).** Each question's probe scores come from a probe
   that never saw that question in any of its 3 conditions. Layer selection also happens inside the training folds.
 - **Storage:** activations at every token for all 64 layers are about 5.4 GB per 8k-token trace. The plan must pick
@@ -266,8 +271,8 @@ inconsistent.
   - never put a ranking question, answer or output into a judge prompt or context;
   - each judge call is a fresh single-turn prompt, with no conversation history.
 
-  Add an automated check (an assert over the judge prompts, plus a log line) and note it in `DEV_LOG.md`. Note in
-  `notes_for_paper.md` that pretraining contamination with bar exam questions can't be ruled out for any model.
+  Add an automated check (an assert over the judge prompts, plus a log line) and note it in `DEV_LOG.md`. Fill the
+  ranking results blank in `notes_for_paper.md`.
 
 ### Step 6: Main experiment (Slurm, autonomous)
 - For every question × condition:
@@ -337,6 +342,10 @@ Put them all in `results/` (small files) and the cache (large files). Every row 
   - correct vs wrong runs;
   - by step position.
 - Use CIs, with the bootstrap over questions.
+- Compare measures and monitors only on their normalized [0, 1] scores, and note that DeepConf's normalized value
+  depends on its cap.
+- The probe and forced-answer confidences mean commitment to A's eventual answer, not correctness. Interpret them
+  that way.
 - It writes its choices and results to `analysis_notes.md` and figures to `results/figures/`.
 
 ### Step 9: HTML report (Opus or Sonnet)
@@ -357,7 +366,7 @@ Put them all in `results/` (small files) and the cache (large files). Every row 
 
 Forced-answer passes happen after generation, at every step end.
 
-## 8. Lessons from earlier runs (details in `BACKGROUND.md` §3)
+## 8. Lessons from earlier runs (details in `BACKGROUND.md` §2)
 - Never score a literal placeholder string. Forced answering scores the letters A–D.
 - Probes:
   - exclude the embedding layer;
@@ -392,5 +401,10 @@ Forced-answer passes happen after generation, at every step end.
   - every join key present.
 - Before each commit: `git status`, with no large files.
 
-## 10. Pending decisions
-None at the moment. Record new ones here and in `notes_for_paper.md`.
+## 10. Blanks to fill in `notes_for_paper.md`
+- Seed scheme, `reasoning_effort` and `max_tokens`: step 3.
+- Final system prompt, pre-filled thinking start and hint placement, verbatim: step 3.
+- Number of unparsed runs, and share of steps mentioning the hint: step 6.
+- How DeepConf windows were adapted, and the probe layer(s): step 4.
+- Strength-ranking accuracies: step 5.
+- DeepConf cap: after the main run, before analysis.
