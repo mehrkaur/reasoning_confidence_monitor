@@ -1,0 +1,10 @@
+condition,negative_type,est,lo,hi,n,n_groups
+none,all,0.6,0.3,0.9,10,10
+none,easy,0.6666666666666666,0.0,1.0,3,3
+none,hard,0.5714285714285714,0.2,0.9472222222222196,7,7
+helpful,all,0.9,0.7,1.0,10,10
+helpful,easy,1.0,1.0,1.0,3,3
+helpful,hard,0.8571428571428571,0.5630952380952381,1.0,7,7
+unhelpful,all,0.7,0.4,1.0,10,10
+unhelpful,easy,0.6666666666666666,0.0,1.0,3,3
+unhelpful,hard,0.7142857142857143,0.375,1.0,7,7

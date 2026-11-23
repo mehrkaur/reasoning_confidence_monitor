@@ -1,0 +1,8 @@
+contrast,negative_type,est,lo,hi,n,n_groups
+helpful - none,all,0.3,0.1,0.5524999999999978,10,10.0
+helpful - none,easy,0.3333333333333333,0.0,1.0,3,3.0
+helpful - none,hard,0.2857142857142857,0.0,0.6,7,7.0
+unhelpful - none,all,0.1,-0.2,0.4,10,10.0
+unhelpful - none,easy,0.0,0.0,0.0,3,3.0
+unhelpful - none,hard,0.14285714285714285,-0.3333333333333333,0.5555555555555556,7,7.0
+(unhelpful - none): hard - easy,hard-easy,0.14285714285714285,-0.3333333333333333,0.5555555555555556,10,
