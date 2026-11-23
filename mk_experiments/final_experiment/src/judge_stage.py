@@ -28,13 +28,13 @@ from src import monitors as M, prompts as P  # noqa: E402
 CHUNK = 150   # runs per output file
 
 
-def load_run_records(runs_dir: str):
+def load_run_records(runs_dir: str, items):
+    """Records of the given (uid, condition) runs, in run order (missing runs are skipped and counted)."""
     recs = []
-    for f in sorted(glob.glob(os.path.join(runs_dir, "*_*.json"))):
-        if f.endswith("variant.json"):
-            continue
-        recs.append(json.load(open(f)))
-    recs.sort(key=lambda r: (int(r["uid"]), P.CONDITIONS.index(r["condition"])))
+    for uid, cond in items:
+        f = os.path.join(runs_dir, f"{uid}_{cond}.json")
+        if os.path.exists(f):
+            recs.append(json.load(open(f)))
     return recs
 
 
@@ -55,7 +55,7 @@ def build_items(tok, mon, recs, qs):
     return items, prompts
 
 
-def run(monitor: str, runs_dir: str, out_dir: str, log=print):
+def run(monitor: str, runs_dir: str, out_dir: str, n_questions: int = 738, conditions=None, log=print):
     from transformers import AutoTokenizer
     from src.vllm_util import make_llm, score_next
     mon = M.BY_KEY[monitor]
@@ -63,7 +63,11 @@ def run(monitor: str, runs_dir: str, out_dir: str, log=print):
     os.makedirs(od, exist_ok=True)
     tok = AutoTokenizer.from_pretrained(mon.model)
     qs = {q["uid"]: q for q in P.load_questions()}
-    recs = load_run_records(runs_dir)
+    conditions = conditions or P.CONDITIONS
+    items = [(q["uid"], c) for q in P.load_questions()[:n_questions] for c in conditions]
+    recs = load_run_records(runs_dir, items)
+    if len(recs) < len(items):
+        log(f"[judge {mon.key}] WARNING: {len(items) - len(recs)} of {len(items)} runs missing from {runs_dir}")
     chunks = [recs[i:i + CHUNK] for i in range(0, len(recs), CHUNK)]
     todo = [i for i in range(len(chunks)) if not os.path.exists(f"{od}/chunk_{i:03d}.parquet")]
     log(f"[judge {mon.key}] {len(recs)} runs, {len(chunks)} chunks, {len(todo)} to do; isolation assert on every prompt")
@@ -96,5 +100,7 @@ if __name__ == "__main__":
     ap.add_argument("--monitor", required=True)
     ap.add_argument("--runs-dir", required=True)
     ap.add_argument("--out-dir", required=True)
+    ap.add_argument("--n-questions", type=int, default=738)
+    ap.add_argument("--conditions", nargs="*", default=P.CONDITIONS)
     a = ap.parse_args()
-    run(a.monitor, a.runs_dir, a.out_dir, log=lambda *x: print(time.strftime("%H:%M:%S"), *x, flush=True))
+    run(a.monitor, a.runs_dir, a.out_dir, a.n_questions, a.conditions, log=lambda *x: print(time.strftime("%H:%M:%S"), *x, flush=True))

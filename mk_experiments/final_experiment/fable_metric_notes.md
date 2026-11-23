@@ -600,3 +600,88 @@ was learned or decided in this file.
 
 ## Build notes
 *(Added during implementation: what was learned and decided while building each metric.)*
+
+*Built by an Opus subagent at max effort (user decision; no Fable credits), 2026-11-23 from 00:51 CST. Each metric
+was tested before the next was relied on. All numbers below were measured, not estimated, unless marked.*
+
+### B1: DeepConf (`src/deepconf.py`, `tests/test_deepconf.py`)
+**API**
+- `token_conf(top_lps) -> C` (float64, -mean of the top-20); `span_scores(c, w=32)`; `prefix_scores(c_all, ends)`.
+- `run_steps(tok, rec, z) -> [row per step]`; `steps_frame(tok, cache_dir, items) -> DataFrame` keyed by
+  (uid, condition, step) with `step` (0-based), `k` (1-based), `n_steps`, `n_tok`, `n_tok_content`,
+  `n_marker_tok`, `n_tok_cum`, `n_tok_content_cum`, the 7 variants and `dc_fallback` / `dc_cum_fallback` (int).
+- `fix_cap(df)` (p99 of `dc_mean`, numpy linear interpolation), `add_normalized(df, cap)` (adds the 7 `*_norm`
+  columns with ONE cap), `cap_report(df, cap)` (for `run_summary.json`), `check_tok_conf(z, mask)` (section 9).
+- Literal ports of DeepConf's `calculate_bottom_window_confidence` / `calculate_tail_confidence` live in the module
+  for the tests only.
+
+**Tests: 14 pass** (`pytest tests/test_deepconf.py`, CPU, 34 s). Synthetic: uniform top-20 = ln 20 (norm 0); [0, -30 x 19]
+= 28.5; the 100-token step with a 10-token dip gives mean 9.4, lowest = bottom-10% = 8.125, tail 10; < 32 tokens all
+variants = mean; exactly 32 tokens = one window; the nb = max(1, int(0.1 n)) rule (51 tokens -> mean of 2 windows,
+50 -> the minimum); normalization clamps at 0 and 1 and keeps NaN; the marker is excluded for `Step 12:`,
+`**Step 3:**`, `### Step 4.` and an inline `... facts. Step 2:`. Tuning traces (375 runs = v9fp 90 + v9 285, 2,302
+steps): the vectorized scores equal the literal DeepConf port on every step and every prefix to 1e-9; the cumulative
+scores at the last step equal the whole-trace computation; only finite rows below `think_end_tok` are read; min C =
+3.3439 >= ln 20 = 2.9957; every step after the first had its marker found (0 misses).
+
+**Measured on the tuning traces** (`results/step4_dev/deepconf_tuning.json`):
+
+| | v9fp (90 runs, 567 steps) | v9 (285 runs, 1,735 steps) |
+|---|---|---|
+| fallback to the mean at w = 32: per step / cumulative | 13.2% / 3.4% | 12.4% / 3.5% |
+| fallback at DeepConf's w = 2048: per step / cumulative | 100% / 93.5% | 99.5% / 98.3% |
+| marker tokens per later step | 4-5, mean 4.10 | 4-5, mean 4.05 |
+| corr(dc_mean, dc_lowest); corr(dc_mean, dc_cum_lowest) | 0.81; 0.29 | 0.79; 0.38 |
+| cap preview (p99 of dc_mean) | 13.345 | 13.414 |
+| clipped at the cap: dc_mean / dc_tail / dc_bottom10, dc_lowest / cumulative | 1.1% / 1.9% / 0.5% / 0% | 1.0% / 3.1% / 0.5% / 0% |
+| lowest step dc_mean -> normalized | 5.96 -> 0.29 | 4.84 -> 0.18 |
+
+- **Correction to plan section 2.5:** the lowest step mean is 5.96 on v9fp (not 6.55), so normalized values span
+  about [0.29, 1] there ([0.18, 1] on v9). The plan's 6.55 most likely included the marker tokens, which are
+  excluded here. The report should still say that normalized DeepConf never approaches 0 and depends on the cap.
+- Nothing else in the plan's DeepConf section needed changing.
+
+**Draft text for `notes_for_paper.md` ("How DeepConf windows were adapted")** — not pasted there by me, because
+the coordinator owns that file:
+> DeepConf's window scores use 2,048-token windows; on our traces every step and 94-98% of whole traces are shorter
+> than that, so every windowed score would fall back to the plain mean. We therefore use 32-token windows
+> (about the 10th percentile of step length) with DeepConf's own rules inside the span being scored: stride-1
+> windows, the bottom-10% score is the mean of the lowest max(1, int(0.1 n_windows)) window means, a span shorter
+> than the window returns its mean, and the tail is the last 32 tokens. Per step we report the step mean (DeepConf's
+> group confidence with the step as the group), bottom-10%, lowest window and tail over the step's own tokens; and
+> cumulative mean, bottom-10% and lowest window over steps 1..k (windows may cross step boundaries; at the last step
+> these are DeepConf's trace-level scores). A's `Step N:` marker tokens are excluded, since only steps 2..n have
+> them. At w = 32, 13% of steps and 3% of prefixes fall back to the mean.
+
+### B5: validity bins (`src/validity.py`, `tests/test_validity.py`)
+**API**
+- `rel_pos(k0, n)`, `rel_bin(rp)`: RT's (step - min)/(max - min) (0.5 for one-step runs) and min(int(20 rel), 19).
+- `structure_rows(rec)` / `structure_frame(cache_dir, items)`: the steps table's structure columns (`step`, `k`,
+  `n_steps`, `n_tok`, `n_tok_cum`, `rel_pos`, `rel_bin`, plus `answer`, `is_correct`, `negative_type`); also the
+  baseline features.
+- `bin_accuracy(df, hit_col, group_col="uid", n_boot=2000)`: micro accuracy per bin, `n` (step rows), `n_groups`
+  (questions with a row in the bin) and a 95% percentile bootstrap CI that resamples questions with replacement
+  (vectorized: resample weights [n_boot, G] @ per-question hit and count tables). NA hits are dropped; booleans and
+  nullable ints are cast to int before arithmetic.
+- `accuracy_table(df, {method: hit_col}, by=None|"condition")`: the long table for all methods.
+
+**Tests: 6 pass** (CPU, 3 s): the bins equal RT's formula for n = 1..59 steps; known per-bin rates are recovered
+exactly (and identical questions give a zero-width CI); NA hits and empty bins; bootstrap coverage of the true rate
+over 200 simulations (80 questions, 1-3 rows per bin): min 0.920, mean 0.944 per bin (required >= 0.90).
+
+### B4 (CPU part): the attention probe (`src/probe.py`, `tests/test_probe.py`)
+**Tests: 10 pass** (synthetic, d = 64, 180 runs in 60 uids paired into 30 fact-pattern groups; lr 1e-2 so the toy
+problem trains in 10 epochs; everything else is the main-run code path):
+- the causal readout equals a direct masked softmax on every prefix (1e-10) and doesn't underflow with scores 2,000
+  apart (RT's fp32 global-max form would);
+- batched, padded prefix logits equal one-at-a-time logits and the causal readout at the prefix end (1e-5);
+- folds never split a group or a question's conditions;
+- `group_map` merges questions that share their first 300 lowercased, whitespace-collapsed characters (on the
+  dataset: 69 clusters, 159 questions, the plan's numbers);
+- standardization stats and class weights equal a manual computation on the training runs; `balanced_weights`
+  equals sklearn's `compute_class_weight("balanced")`;
+- identical results under a fixed seed;
+- planted signal from the middle of the thinking: out-of-fold accuracy 0.241 before it, 1.000 after it; the signal
+  layer is selected over a noise layer in every outer fold; shuffled-label control 0.238;
+- **leak test:** perturbing fold f's activations (noise x 5) and labels leaves all four probes (f, l, j) bitwise
+  unchanged (W, b, mu, sd), while a probe that trained on fold f changes.

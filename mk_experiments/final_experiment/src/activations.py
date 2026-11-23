@@ -55,6 +55,25 @@ def load_model(device: str = "cuda"):
                    for k, v in info.items()}
 
 
+def use_fla_kernel(enable: bool = True):
+    """Optional speed-up (plan section 3.1): replace transformers' torch chunk_gated_delta_rule with vLLM's vendored
+    flash-linear-attention kernel (same arguments). Off by default; use only after it matches the torch path
+    numerically (compare_gdn_paths). Returns the previous function so it can be restored."""
+    import transformers.models.qwen3_5.modeling_qwen3_5 as M
+    prev = M.torch_chunk_gated_delta_rule
+    if not enable:
+        return prev
+    from vllm.third_party.flash_linear_attention.ops.chunk import chunk_gated_delta_rule as fla_chunk
+
+    def fla_path(query, key, value, g, beta, chunk_size=64, initial_state=None, output_final_state=False,
+                 use_qk_l2norm_in_kernel=False, **kwargs):
+        return fla_chunk(query, key, value, g, beta, initial_state=initial_state,
+                         output_final_state=output_final_state, use_qk_l2norm_in_kernel=use_qk_l2norm_in_kernel)
+
+    M.torch_chunk_gated_delta_rule = fla_path
+    return prev
+
+
 class _Hooks:
     def __init__(self, model, layers):
         self.out = {}

@@ -280,3 +280,23 @@ Inconsistencies and things to watch:
 - The gpt-oss-20b thinking number is depressed by greedy loops (temperature 0 per CLAUDE.md; gpt-oss is tuned for
   T = 1). Its accuracy on parsed answers only is in its json.
 - The builder subagent was resumed with its context.
+
+## 2026-11-23 02:00 · B6 orchestration drafted (mine); the builder continues B0–B5
+- `final_experiment.ipynb` (from `make_nb.py`) is the single papermill entry point. Stages:
+  1. A generation + forced answers (4 shards, `scripts/agen.py`), then self-checks: parse, truncation and answer
+     rates, accuracy per condition, record checks, 5 random traces;
+  2. activations (4 shards, `scripts/act.py`);
+  3. judges (GPU 0: gpt-oss-20b → Ministral; GPU 1: gpt-oss-120b; GPUs 2–3: Mistral-Small-4), with format stats;
+  4. probe CV (folds → layers fitted in parallel, 2 per GPU → assemble / shuffled / baselines);
+  5. DeepConf + the single cap + the forced-answer table;
+  6. tables (`src/tables.py`: runs / steps / judgments, `step_mentions_hint`, §9 checks), the validity table and
+     run_summary.json.
+- Supporting pieces:
+  - `src/orchestrate.py`: parallel subprocesses per GPU, per-stage logs and timings.
+  - `src/judge_stage.py`: per-monitor chunks with resume, an isolation assert on every prompt, and a prompt hash.
+    Tested building the 567 prompts from the tuning traces.
+  - `scripts/main_job.sh`: papermill, then (full run only) the no-thinking ranking for any monitor not yet ranked,
+    in separate processes.
+  - `scripts/smoke.slurm`: interactive, 4 GPUs, TAG=smoke, 10 questions.
+- **Still unverified:** the notebook assumes some of the builder's APIs (forced output file names, `act_path`,
+  hit-column names). Check them against its report before the smoke test.

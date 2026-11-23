@@ -25,10 +25,10 @@ for S in ${STAGES:-agen forced act probe}; do
   case $S in
     agen)   python scripts/agen.py --cache-dir $COT_ROOT/cache/dev_b0 --uids 1028 1113 16 222 \
               --forced-dir $COT_ROOT/cache/dev_b0/forced --summary-json $COT_ROOT/cache/dev_b0/summary.json 2>&1 \
-              | grep -v -E "$FILTER" ;;
-    forced) python scripts/dev_forced_tuning.py 2>&1 | grep -v -E "$FILTER" ;;
-    act)    python scripts/dev_act.py 2>&1 | grep -v -E "$FILTER" ;;
-    probe)  python scripts/dev_probe.py 2>&1 | grep -v -E "$FILTER" ;;
+              | grep --line-buffered -v -E "$FILTER" ;;
+    forced) python scripts/dev_forced_tuning.py 2>&1 | grep --line-buffered -v -E "$FILTER" ;;
+    act)    python scripts/dev_act.py 2>&1 | grep --line-buffered -v -E "$FILTER" ;;
+    probe)  python scripts/dev_probe.py 2>&1 | grep --line-buffered -v -E "$FILTER" ;;
   esac
   echo "=== stage $S exit ${PIPESTATUS[0]} $(date)"
 done
