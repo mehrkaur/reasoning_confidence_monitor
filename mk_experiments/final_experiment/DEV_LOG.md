@@ -128,3 +128,7 @@ Inconsistencies and things to watch:
   a whole trace: the window problem for step 4 is real. Cost: the full 2,214 runs ≈ 45 min on 1 GPU.
 
 **Status 23:25: CHECK-IN 1 sent to the user. Waiting for approval of the prompt and setting.**
+- 23:28: Cancelled the tuning server (job 3661656) so it doesn't bill while I wait for the check-in.
+- **Dataset defect seen:** uid 543 has options B/C split in the wrong place (B ends "…deny adversely affected"; C
+  starts "persons the equal protection of the laws unsuccessful because…"). A heuristic count was too noisy to
+  report. Raised at check-in 1; questions are used as published.
