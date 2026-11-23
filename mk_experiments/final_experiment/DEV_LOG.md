@@ -353,3 +353,12 @@ Inconsistencies and things to watch:
 - The executed notebook is copied to `results/final_experiment_full_executed.ipynb`.
 - The analytics subagent (Opus) was started at 11:05 on the smoke tables and now runs on the full tables.
 - Next: the Mistral-Small-4 no-thinking ranking (running in the same job), then analysis, then the report. ghx4 job 3662131 is still held as a backup; I'll cancel it now that the run is done.
+
+## 2026-11-23 12:40 — steps 8 and 9 done
+- Mistral-Small-4 no-thinking ranking: 65.4% [61.9, 68.8]. Strength-ranking blank filled. Every monitor is below A (83.3% [80.5, 85.9]), with or without thinking.
+- Step 8 (analytics subagent, Opus): `src/analysis.py`, `scripts/run_analysis.py`, `tests/test_analysis.py` (8 pass), `results/analysis/*.csv`, `results/analysis_summary.json` and 10 figures.
+  - The harness blocks subagents from writing .md files, so I saved `analysis_notes.md` from the subagent's draft.
+  - I independently recomputed the run-mean AUROCs (forced 0.791, probe 0.719, DeepConf 0.507, monitors 0.648–0.719) and the helpful forced-answer shift (+0.029); all match. I looked at the figures.
+- Step 9: `results/final_report.html` (self-contained, 1.7 MB), built by `scripts/make_report.py`.
+- Headline: hints moved A a little (helpful +6.0 points; unhelpful −1.4, n.s.). Commitment (forced answer, probe) rose with the helpful hint; monitors didn't. Monitors dropped slightly for unhelpful hints once A's text discussed the hint. Monitors track A's step-to-step confidence only weakly (within-run rho 0.02–0.32), separate correct from wrong runs at AUROC 0.65–0.72, and agree with each other more than with A.
+- GPU use today: main run about 1 h × 4 GPUs on interactive (billed 2×), smoke 0.2 h, earlier dev and backup waits about 6 GPU-h. Well under the 100 GPU-h budget.

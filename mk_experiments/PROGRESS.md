@@ -157,3 +157,6 @@ Then scale up.
 - `BACKGROUND.md` now covers only history and lessons. `notes_for_paper.md` holds only facts for the paper, with
   `___` blanks to fill. `reference_code.md` marks which parts of the three papers are used.
 - **Next step:** the user runs `SETUP_DELTAAI.md` and starts the DeltaAI Claude.
+
+## final_experiment — 2026-11-23
+Done: full run (2,214 runs, 4 monitors), analysis and report. See `final_experiment/results/final_report.html`, `final_experiment/analysis_notes.md` and `final_experiment/DEV_LOG.md`.
