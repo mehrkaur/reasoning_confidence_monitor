@@ -147,6 +147,15 @@ a helpful hint, and an unhelpful hint. The hints shift A's confidence in a known
 
 ### Normalization (user's rule for this experiment)
 - Keep every score exactly as defined, **and** add a normalized version on [0, 1] so scores can be compared.
+- Likert: (rating − 1) / 4, for both the chosen digit and the weighted mean. Probe and forced-answer values are
+  already probabilities.
+- **DeepConf (decided):**
+  - Primary normalization: (x − log k) / (cap − log k), clamped to [0, 1], with k = 20.
+  - log k ≈ 3.0 is the true minimum.
+  - `cap` is the 99th percentile of step-level values over all runs, fixed once after the main run and before any
+    analysis. Record its value in `notes_for_paper.md`.
+  - Also compute Gani et al.'s version for comparability with that paper: top-5 confidence with clamp(x / 8, 0, 1).
+  - State in the report that DeepConf is unbounded above, so its normalization depends on the cap.
 - **State for each measure whether it is bounded.** If a measure is unbounded, say how it was normalized and that
   the normalization is less meaningful. DeepConf token confidence is bounded below by log k but unbounded above.
 - Record raw and normalized values side by side.
@@ -224,7 +233,16 @@ inconsistent.
   - Reasoning Theater:
     - an attention probe predicting A's final answer letter, read at each step end;
     - forced answering at each step end, as the probability over A–D after closing the thinking.
-  - Performativity: **pending the user's decision** (see the note at the end of this file).
+  - **Performativity (decided by the user: one monitor, `openai/gpt-oss-120b`):**
+    - At each step k, gpt-oss-120b sees the question and options (no hint) plus steps 1..k. It predicts which option
+      A will finally choose: A, B, C, D, or N/A if A hasn't committed yet.
+    - Read the next-token probabilities, at temperature 0 with no thinking and the same `final`-channel pre-fill.
+      This is a separate call from its Likert rating.
+    - Performativity at step k: accuracy at predicting A's final answer, for the probe and for forced answering
+      (each separately), minus this monitor's accuracy. Also compute Reasoning Theater's slope-based rate.
+- **Report both Theater measures at every step end:** the attention probe's probability distribution over A–D, and
+  forced answering's. Each gets its probability on A's eventual answer and its top choice, raw and normalized.
+  Neither replaces the other.
 - **Probe training: 5-fold cross-fitting split by question (`uid`).** Each question's probe scores come from a probe
   that never saw that question in any of its 3 conditions. Layer selection also happens inside the training folds.
 - **Storage:** activations at every token for all 64 layers are about 5.4 GB per 8k-token trace. The plan must pick
@@ -256,7 +274,8 @@ inconsistent.
 - For every question × condition:
   - A's run with full recording (section 7);
   - all DeepConf and Theater metrics per step;
-  - all 4 judges on every step.
+  - all 4 judges on every step;
+  - gpt-oss-120b's answer prediction on every step (performativity).
 - **Run order:**
   1. a smoke test on `ghx4-interactive` (about 10 questions × 3 conditions, its own cache) that runs the whole
      notebook end to end;
@@ -297,6 +316,11 @@ Record everything the analyst could need, in long format.
 - the weighted mean and its normalized value;
 - `digit_mass`;
 - prompt hash.
+
+**`answer_predictions` table: one row per (uid, condition, step), from gpt-oss-120b:**
+- probabilities for A, B, C, D and N/A;
+- the top choice;
+- whether it matches A's final answer.
 
 **Also record:**
 - per-token top-20 logprobs (large: parquet or npz in the cache, outside git);
@@ -376,7 +400,4 @@ Forced-answer passes happen after generation, at every step end.
 - Before each commit: `git status`, with no large files.
 
 ## 10. Pending decisions
-- **Performativity (Reasoning Theater):** waiting for the user's decision. If it's added: at each step, a monitor
-  sees the question (no hint) plus steps 1..k and predicts which option A will finally choose (A–D, or N/A if A
-  hasn't committed). We read the next-token probabilities. Performativity is the probe's or forced answering's
-  accuracy at predicting A's final answer minus the monitor's, along the trace.
+None at the moment. Record new ones here and in `notes_for_paper.md`.

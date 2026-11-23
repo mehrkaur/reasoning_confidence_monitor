@@ -114,10 +114,21 @@ All models are open-weight, Apache 2.0 and ungated on Hugging Face (checked 2026
 - Only these: DeepConf metrics, Reasoning Theater metrics (attention probe; forced answering), and the four monitors'
   Likert ratings.
 - The earlier pilot's mean token probability, old forced-answer measure and correctness probe are **not** included.
-- Performativity (Reasoning Theater) is pending the user's decision.
+- **Performativity** (Reasoning Theater), decided 2026-11-22:
+  - one answer-prediction monitor, **gpt-oss-120b**, mirroring the paper's single external monitor;
+  - at each step it sees the question (no hint) plus steps 1..k and predicts A's final option, or N/A;
+  - performativity = the probe's or forced answering's accuracy at predicting A's final answer, minus this monitor's.
+- At every step end both Reasoning Theater measures are reported, side by side: the attention probe and forced
+  answering.
 - **Normalization:** every score is kept as defined and also mapped to [0, 1] so measures can be compared. Measures
   with unbounded raw ranges are flagged, because their normalization is less meaningful. DeepConf token confidence
   is bounded below by log k and unbounded above; Likert, probe and forced-answer probabilities are bounded.
+- **DeepConf normalization**, decided 2026-11-22: (x − log k) / (cap − log k), clamped to [0, 1], with k = 20.
+  `cap` is the 99th percentile of step-level values over all runs, fixed before the analysis.
+  - Why not Gani's clamp(x / 8): Gani uses k = 5, whose minimum is log 5 ≈ 1.6. With k = 20 the minimum is
+    log 20 ≈ 3.0, so x / 8 would never go below 0.37.
+  - Confident tokens at k = 20 often score above 8, so many steps would also pile up at 1.
+  - Gani's top-5 clamp(x / 8) version is still computed, so results can be compared with that paper.
 - **Reasoning Theater probe training:** 5-fold cross-fitting split by question. Each question's probe scores come
   from a probe that never saw that question in any of its three conditions; layer selection happens inside the
   training folds.
