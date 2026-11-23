@@ -1,0 +1,15 @@
+{
+ "monitor": "mistral-small-4",
+ "model": "mistralai/Mistral-Small-4-119B-2603",
+ "prefill": "Answer:",
+ "n": 738,
+ "accuracy": 0.6544715447154471,
+ "ci95": [
+  0.6192411924119241,
+  0.6883468834688347
+ ],
+ "mean_letter_mass": 0.9992635443078568,
+ "greedy_is_letter": 1.0,
+ "load_sec": 224.0,
+ "score_sec": 4.1
+}

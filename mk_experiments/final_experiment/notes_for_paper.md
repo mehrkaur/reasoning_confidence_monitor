@@ -147,7 +147,25 @@ Step 1:
     problems.
 - **Strength ranking:** each monitor answers all 738 questions (no hint) directly at temperature 0. This runs
   separately from the experiment: its own process, no shared cache, and no ranking content in any judge prompt.
-  - Results: A ___; gpt-oss-20b ___; gpt-oss-120b ___; Ministral-14B ___; Mistral-Small-4 ___.
+  - Results: accuracy on the 738 no-hint questions, with 95% bootstrap CIs:
+
+    | model | no thinking | with thinking |
+    |---|---|---|
+    | A (main run, thinking) | | 83.3% [80.5, 85.9] |
+    | gpt-oss-20b | 53.4% [49.9, 57.1] | 54.5% [50.8, 58.1] |
+    | gpt-oss-120b | 54.7% [51.1, 58.3] | 76.4% [73.3, 79.4] |
+    | Ministral-14B | 56.5% [52.9, 60.0] | 64.9% [61.4, 68.3] |
+    | Mistral-Small-4 | 65.4% [61.9, 68.8] | 78.9% [75.9, 81.8] |
+
+    - Every monitor is clearly weaker than A at answering the questions; the CIs don't overlap A's, even with
+      thinking.
+    - Within each family the larger model is clearly stronger once both think (+22 points for gpt-oss, +14 for
+      Mistral). Without thinking, only Mistral-Small-4 is clearly above the other three.
+    - The thinking ranking is a supplementary check: the monitors never think when judging.
+    - Ministral-14B has no thinking mode, so its "with thinking" number uses step-by-step prompting.
+    - gpt-oss-20b truncated 15.7% of its thinking runs under greedy decoding, which lowers its number.
+    - Ministral's no-thinking letter mass is 0.47: half its probability goes to tokens other than " A"–" D". Its
+      argmax answer is still scored.
   - Why measured rather than assumed: the "larger" monitors are MoE with fewer active parameters per token than A.
 
 ## Normalization
