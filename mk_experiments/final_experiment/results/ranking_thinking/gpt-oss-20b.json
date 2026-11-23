@@ -1,0 +1,19 @@
+{
+ "monitor": "gpt-oss-20b",
+ "model": "openai/gpt-oss-20b",
+ "thinking": "native (medium)",
+ "n": 738,
+ "accuracy": 0.5447154471544715,
+ "ci95": [
+  0.508130081300813,
+  0.5813008130081301
+ ],
+ "parsed": 0.8414634146341463,
+ "truncated": 0.15718157181571815,
+ "tokens_median": 1296.0,
+ "accuracy_parsed_only": 0.6473429951690821,
+ "load_sec": 93.8,
+ "gen_sec": 361.4,
+ "max_tokens": 16384,
+ "temperature": 0.0
+}

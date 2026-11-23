@@ -1,0 +1,19 @@
+{
+ "monitor": "ministral-14b",
+ "model": "mistralai/Ministral-3-14B-Instruct-2512",
+ "thinking": "prompted step-by-step (no reasoning mode)",
+ "n": 738,
+ "accuracy": 0.6490514905149052,
+ "ci95": [
+  0.6138211382113821,
+  0.6829268292682927
+ ],
+ "parsed": 0.997289972899729,
+ "truncated": 0.0040650406504065045,
+ "tokens_median": 837.5,
+ "accuracy_parsed_only": 0.6508152173913043,
+ "load_sec": 77.3,
+ "gen_sec": 168.1,
+ "max_tokens": 16384,
+ "temperature": 0.0
+}

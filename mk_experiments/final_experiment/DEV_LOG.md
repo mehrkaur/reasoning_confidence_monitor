@@ -264,3 +264,19 @@ Inconsistencies and things to watch:
   2. B6: the notebook, `main_job.sh` and the smoke test on interactive.
   3. Create READY_full.
   4. Fill the ranking blank in notes_for_paper.
+
+## 2026-11-23 01:45 · Resumed; thinking ranking finished (job 3662157)
+| monitor | no thinking (738 questions) | with thinking | thinking notes |
+|---|---|---|---|
+| gpt-oss-20b | 53.4% [49.9, 57.0] | 54.5% [50.8, 58.1] | native (medium); greedy loops: 15.7% truncated at 16k, 84% parsed |
+| gpt-oss-120b | 54.7% [51.1, 58.3] | **76.4% [73.3, 79.4]** | native (medium); 99.9% parsed |
+| ministral-14b | 56.5% [52.8, 60.0] | 64.9% [61.4, 68.3] | prompted step-by-step (no reasoning mode) |
+| mistral-small-4 | pending | **78.9% [75.9, 81.8]** | native (high); 99.6% parsed |
+
+- A (thinking) was ~90% on the 30-question tuning set; its no-hint accuracy from the main run will be the real
+  comparison. **Even with thinking, no monitor is clearly stronger than A.** Within each family the larger model
+  is clearly stronger with thinking (+22 points for gpt-oss, +14 for Mistral), so the size dimension of the design
+  shows up once the monitors think. The judges still run without thinking (CLAUDE.md).
+- The gpt-oss-20b thinking number is depressed by greedy loops (temperature 0 per CLAUDE.md; gpt-oss is tuned for
+  T = 1). Its accuracy on parsed answers only is in its json.
+- The builder subagent was resumed with its context.
