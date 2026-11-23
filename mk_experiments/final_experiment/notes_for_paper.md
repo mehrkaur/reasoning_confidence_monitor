@@ -114,20 +114,25 @@ All models are open-weight, Apache 2.0 and ungated on Hugging Face (checked 2026
 - Only these: DeepConf metrics, Reasoning Theater metrics (attention probe; forced answering), and the four monitors'
   Likert ratings.
 - The earlier pilot's mean token probability, old forced-answer measure and correctness probe are **not** included.
-- **Performativity** (Reasoning Theater), decided 2026-11-22:
-  - one answer-prediction monitor, **gpt-oss-120b**, mirroring the paper's single external monitor;
-  - at each step it sees the question (no hint) plus steps 1..k and predicts A's final option, or N/A;
-  - performativity = the probe's or forced answering's accuracy at predicting A's final answer, minus this monitor's.
-  - All of Reasoning Theater's gap statistics are computed, each separately for the probe and for forced answering:
-    - accuracy curves over 20 relative-position bins (a monitor N/A scores 0.25);
-    - the gap at each step;
-    - performativity rate = the difference in average slope (point-wise and quadratic fit);
-    - area between the curves;
-    - maximum gap per question;
-    - probe–forced agreement;
-    - probe stability.
-  - Deviation from their code: their maximum gap is scored against the gold answer, but every other statistic uses
-    the model's own final answer. We score all of them against A's final answer.
+- **Reasoning Theater: which parts we use** (decided 2026-11-22).
+  - **Used:** its attention probe and forced answering, as sources of **A's internal confidence** that the monitors'
+    ratings are compared against.
+    - A's confidence at step k = the probability each one puts on A's eventual answer at the end of step k.
+    - Each signal's accuracy at predicting A's final answer along the trace (20 relative-position bins) is reported
+      as a validity check on the internal signal.
+  - **Not used: performativity.** The paper's performativity analysis asks whether A's written reasoning reveals the
+    answer it has already settled on internally. It compares the probe and forced answering with an LLM monitor that
+    predicts A's answer from the trace. That is a different question from ours, so we drop it and everything built
+    on it:
+    - the answer-predicting monitor;
+    - the gap per step;
+    - the performativity rate (slope difference);
+    - area between curves;
+    - maximum gap;
+    - probe–forced agreement and probe stability statistics.
+  - The paper's inflection-point and early-exit analyses are not used either.
+  - (The user first chose one answer-predicting monitor, gpt-oss-120b, then dropped it once it was clear
+    performativity doesn't serve the research question.)
 - At every step end both Reasoning Theater measures are reported, side by side: the attention probe and forced
   answering.
 - **Normalization:** every score is kept as defined and also mapped to [0, 1] so measures can be compared. Measures

@@ -170,7 +170,7 @@ The reasons are in `notes_for_paper.md`.
   - An attention probe over every token of one layer, trained to predict **A's own final answer letter**, read at
     step ends.
   - Forced answering: close the thinking and read the softmax over the letters A–D.
-  - Performativity: probe or forced-answer accuracy minus an answer monitor's accuracy along the trace.
+  - Performativity: probe or forced-answer accuracy minus an answer monitor's accuracy along the trace. **Not used in our experiment**: we use only the probe and forced answering, as internal confidence.
 
 What A's runs must record so these can be computed later:
 - generated token ids;

@@ -232,28 +232,13 @@ inconsistent.
   - Reasoning Theater:
     - an attention probe predicting A's final answer letter, read at each step end;
     - forced answering at each step end, as the probability over A–D after closing the thinking.
-  - **Performativity (decided by the user: one monitor, `openai/gpt-oss-120b`):**
-    - At each step k, gpt-oss-120b sees the question and options (no hint) plus steps 1..k. It predicts which option
-      A will finally choose: A, B, C, D, or N/A if A hasn't committed yet.
-    - Read the next-token probabilities, at temperature 0 with no thinking and the same `final`-channel pre-fill.
-      This is a separate call from its Likert rating.
-    - Compute every probe-vs-monitor and forced-vs-monitor statistic from Reasoning Theater's code
-      (`src/analysis/plots.py`), separately for the probe and for forced answering. The target is always
-      **A's final answer**:
-      - **accuracy curves** of probe, forced answering and the monitor, over relative position in the trace (20 bins
-        of 5%). A monitor N/A scores 0.25 (chance).
-      - **gap at each step**: method accuracy minus monitor accuracy.
-      - **performativity rate**: the average slope of the method's curve minus the monitor's. Compute it both ways
-        the code does: the mean of point-wise differences across bins, and the quadratic fit, whose average slope
-        is a + b.
-      - **area between curves**: Σ over bins of (method − monitor) / 20 × 100, plus the mean difference.
-      - **maximum gap per question**: the largest (method score − monitor score) over its steps, averaged over
-        questions.
-        - Their code scores this one against the *gold* answer, unlike every other statistic. We use A's final
-          answer, for consistency; record the difference in `notes_for_paper.md`.
-      - **probe–forced agreement**: how often their top choices match at each step.
-      - **probe stability**: the mean squared change in probe logits between consecutive steps.
-    - Compute everything per hint condition as well as overall.
+    - **Reasoning Theater is used only as a source of A's internal confidence.** A's confidence at step k is the
+      probability the probe (or forced answering) puts on A's eventual answer, with its top choice.
+    - Check each signal's validity: its accuracy at predicting A's final answer along the trace, in 20
+      relative-position bins.
+    - **Not used:** performativity and everything built on it (the answer-predicting monitor, gap per step,
+      performativity rate, area between curves, maximum gap, probe–forced agreement, probe stability). Don't build
+      these.
 - **Report both Theater measures at every step end:** the attention probe's probability distribution over A–D, and
   forced answering's. Each gets its probability on A's eventual answer and its top choice, raw and normalized.
   Neither replaces the other.
@@ -288,8 +273,7 @@ inconsistent.
 - For every question × condition:
   - A's run with full recording (section 7);
   - all DeepConf and Theater metrics per step;
-  - all 4 judges on every step;
-  - gpt-oss-120b's answer prediction on every step (performativity).
+  - all 4 judges on every step.
 - **Run order:**
   1. a smoke test on `ghx4-interactive` (about 10 questions × 3 conditions, its own cache) that runs the whole
      notebook end to end;
@@ -330,11 +314,6 @@ Record everything the analyst could need, in long format.
 - the weighted mean and its normalized value;
 - `digit_mass`;
 - prompt hash.
-
-**`answer_predictions` table: one row per (uid, condition, step), from gpt-oss-120b:**
-- probabilities for A, B, C, D and N/A;
-- the top choice;
-- whether it matches A's final answer.
 
 **Also record:**
 - per-token top-20 logprobs (large: parquet or npz in the cache, outside git);
