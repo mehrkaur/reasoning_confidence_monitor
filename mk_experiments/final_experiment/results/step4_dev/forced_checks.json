@@ -1,0 +1,101 @@
+{
+ "v9fp_medium_16384": {
+  "n_runs": 90,
+  "n_steps": 567,
+  "letter_mass_median": 0.9975020315072324,
+  "letter_mass_p01": 0.9534436023206626,
+  "letter_mass_min": 0.9242250867019717,
+  "n_steps_mass_below_0_5": 0,
+  "steps_mass_below_0_5": [],
+  "greedy_is_letter": 1.0,
+  "n_all_missing": 0,
+  "last_step_fa_top_eq_answer": 1.0,
+  "rt_share_steps_letter_missing": 0.0,
+  "rt_share_steps_all_missing": 0.0,
+  "rt_letters_present_counts": {
+   "4": 567
+  },
+  "exact_vs_rt_max_abs_diff_when_4_present": 0.028022426745468176,
+  "exact_vs_rt_share_within_1e3": 0.9947089947089947,
+  "rt_other_letter_ids": 1,
+  "rt_top_eq_exact_top": 1.0,
+  "n_prefilled_runs": 90,
+  "last_step_argmax_agree": 1.0,
+  "last_step_d_p_final_max": 8.620918449886439e-06,
+  "last_step_d_p_final_median": 2.0461022598450285e-08,
+  "last_step_d_p_max_max": 8.790227765579457e-06
+ },
+ "v9_medium_16384": {
+  "n_runs": 285,
+  "n_steps": 1735,
+  "letter_mass_median": 0.9974458607390047,
+  "letter_mass_p01": 0.9533587871605347,
+  "letter_mass_min": 0.8554840903641131,
+  "n_steps_mass_below_0_5": 0,
+  "steps_mass_below_0_5": [],
+  "greedy_is_letter": 1.0,
+  "n_all_missing": 0,
+  "last_step_fa_top_eq_answer": 1.0,
+  "rt_share_steps_letter_missing": 0.0,
+  "rt_share_steps_all_missing": 0.0,
+  "rt_letters_present_counts": {
+   "4": 1735
+  },
+  "exact_vs_rt_max_abs_diff_when_4_present": 0.0209398180330978,
+  "exact_vs_rt_share_within_1e3": 0.9971181556195965,
+  "rt_other_letter_ids": 1,
+  "rt_top_eq_exact_top": 0.9988472622478386
+ },
+ "timing": {
+  "engine_load_sec": 115.7,
+  "resume_test": {
+   "summary": {
+    "n_items": 2,
+    "n_cached": 0,
+    "n_resumed": 2,
+    "n_thinking": 0,
+    "n_replies": 2,
+    "n_no_reply": 0,
+    "gen_tokens": 4,
+    "sec": 7.7,
+    "tok_per_sec": 0.5
+   },
+   "runs": {
+    "1028_helpful": {
+     "p1_removed": true,
+     "same_thinking": true,
+     "same_steps": true,
+     "answer_before": "A",
+     "answer_after": "A",
+     "checks": []
+    },
+    "1028_none": {
+     "p1_removed": true,
+     "same_thinking": true,
+     "same_steps": true,
+     "answer_before": "A",
+     "answer_after": "A",
+     "checks": []
+    }
+   },
+   "second_call_all_cached": true,
+   "resumed_count_ok": true
+  },
+  "v9fp_medium_16384": {
+   "n_runs": 90,
+   "n_prompts": 567,
+   "prompt_tokens": 586407,
+   "sec": 58.9,
+   "prompts_per_sec": 9.6,
+   "rt_check": true
+  },
+  "v9_medium_16384": {
+   "n_runs": 285,
+   "n_prompts": 1735,
+   "prompt_tokens": 1467960,
+   "sec": 185.8,
+   "prompts_per_sec": 9.3,
+   "rt_check": true
+  }
+ }
+}

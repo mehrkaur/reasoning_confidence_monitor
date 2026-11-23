@@ -2,24 +2,33 @@
 Boppana et al., arXiv:2603.05488, code src/analysis/run_probing.py at 2b75a72).
 
 Probe (RT `AttentionProbe`, probe_type "attention", no MLP head): per token t, score a_t = w_q.x_t + b_q and value
-v_t = W_v x_t + b_v in R^4; prefix logits z = sum_t softmax(a)_t v_t; p = softmax(z). Parameters fp32.
-Label: A's own final letter (RT label_type model_ans). Runs without a letter are not fitted or scored for accuracy,
-but still get predictions.
+v_t = W_v x_t + b_v in R^4; prefix logits z = sum_t softmax(a)_t v_t; p = softmax(z). Parameters fp32. It pools over
+the prompt and the thinking (never `</think>` or the reply). Label: A's own final letter (RT label_type model_ans);
+runs without a letter are not fitted or scored for accuracy, but still get predictions.
 Standardization: one scalar mean and std over all values of the layer's TRAINING activations, (x - mu) / sd.
-Training (RT code defaults): each epoch every training run contributes one prefix of length U{1..L_r}
-(L_r = prompt + thinking tokens); batch 16; torch.optim.Adam(lr 1e-3, weight_decay 0.01) = L2, not AdamW;
-class-weighted cross-entropy (balanced weights from the training runs); 10 epochs; keep the epoch with the lowest
-validation loss = class-weighted CE of the causal readout at every step end, averaged within run, then over runs.
+Training (RT code defaults): batch 16; torch.optim.Adam(lr 1e-3, weight_decay 0.01) = L2, not AdamW; class-weighted
+cross-entropy (balanced weights from the training runs); 10 epochs; keep the epoch with the lowest validation loss =
+class-weighted CE of the causal readout at every step end, averaged within run, then over runs.
+**Two changes to RT's recipe (main-run setting `HP`; RT's exact recipe is `HP_RT`), made because RT's recipe
+memorizes the training questions at our data size and scores at chance out of fold (Build notes, B4):**
+- the attention vector w_q starts pointed at the option-letter tokens (" A".." D", "A".."D"): w_q = 8 u / |u|^2,
+  u = mean standardized activation at the thinking's letter tokens minus the mean over all rows, from the training
+  runs only (token ids, no labels), so letter tokens start with a ~+8 logit advantage; all weights are then trained;
+- each epoch, each training run contributes its full sequence with probability 1/2 and otherwise RT's random prefix
+  U{1..L}.
 Causal readout: z_t = sum_{s<=t} e^{a_s} v_s / sum_{s<=t} e^{a_s}, computed exactly in float64 with logcumsumexp
 (no epsilon); step k is read at row n_prompt + tok_end_k - 1 (its last token).
+Options kept for diagnostics: attend ("all" / "thinking" / "letters"), standardize ("scalar" / "dim"), prefix
+("uniform" / "full" / "mix" / "late"), init ("default" / "letters").
 
-Nested cross-fitting: groups = uid merged with fact-pattern clusters (questions sharing their first 300 lowercased,
-whitespace-collapsed characters). Outer folds: StratifiedGroupKFold(5, shuffle=True, random_state=0) stratified by
-A's letter. For outer fold f and candidate layer l, each other fold j is the inner validation fold once: fit on the
-folds other than f and j, early-stop on j -> probe (f, l, j). Inner score S(f, l) = mean_j best validation loss;
-l*_f = argmin_l S(f, l); fold f's prediction = the mean of the probabilities of the 4 probes (f, l*_f, j).
-Speed-up (identical results): the training set of the pair {a, b} is fit once, keeping one best epoch for validation
-on a (-> probe (b, l, a)) and one for validation on b (-> probe (a, l, b)): 10 fits per layer, 80 in all.
+Nested cross-fitting: groups = uid merged with fact-pattern clusters (the same first 300 lowercased,
+whitespace-collapsed characters, or more than half of the 8-word shingles shared). Outer folds:
+StratifiedGroupKFold(5, shuffle=True, random_state=0) stratified by A's letter. For outer fold f and candidate layer
+l, each other fold j is the inner validation fold once: fit on the folds other than f and j, early-stop on j ->
+probe (f, l, j). Inner score S(f, l) = mean_j best validation loss; l*_f = argmin_l S(f, l); fold f's prediction =
+the mean of the probabilities of the 4 probes (f, l*_f, j). Speed-up (identical results): the training set of the
+pair {a, b} is fit once, keeping one best epoch for validation on a (-> probe (b, l, a)) and one for validation on b
+(-> probe (a, l, b)): 10 fits per layer, 80 in all.
 
 Leakage guards (asserted): no group in two folds; stats, class weights, early stopping and layer selection only use
 folds other than f; hyperparameters and layers are module constants.
@@ -47,7 +56,17 @@ import numpy as np
 
 from .prompts import LETTERS
 
-HP = dict(batch_size=16, lr=1e-3, weight_decay=0.01, epochs=10, seed=0)
+# RT's code defaults. attend: "all" (prompt + thinking, RT) or "thinking" (the probe pools over thinking tokens only);
+# standardize: "scalar" (one mean and std per layer, RT) or "dim" (per-dimension mean and std);
+# prefix: the training prefix of each run per epoch: "uniform" U{1..L} (RT), "full" (the whole sequence), "mix" (full
+# with probability 1/2, else uniform) or "late" (U{ceil(L/2)..L}).
+HP_RT = dict(batch_size=16, lr=1e-3, weight_decay=0.01, epochs=10, seed=0, attend="all", standardize="scalar",
+             prefix="uniform", init="default")
+# The main-run setting (fable_metric_notes.md, Build notes B4): RT's probe and training, plus two changes needed
+# because RT's recipe memorizes the training questions at our data size (out-of-fold accuracy at chance on the
+# tuning runs): the attention vector starts pointed at the option-letter tokens (label-free; training folds only),
+# and half of the training prefixes are the full sequence.
+HP = dict(HP_RT, init="letters", init_margin=8.0, prefix="mix")
 N_FOLDS = 5
 FOLD_SEED = 0
 LAYERS = [31, 35, 39, 43, 47, 51, 55, 59]
@@ -58,19 +77,63 @@ def fact_key(question: str) -> str:
     return " ".join(question.lower().split())[:300]
 
 
+SHINGLE_N = 8              # words per shingle for the near-duplicate rule
+SHINGLE_OVERLAP = 0.5      # share of the smaller question's shingles
+
+
+def _shingles(text: str, n: int = SHINGLE_N):
+    import re
+    w = re.findall(r"[a-z0-9']+", text.lower())
+    return {" ".join(w[i:i + n]) for i in range(len(w) - n + 1)}
+
+
 def group_map(questions: Sequence[Dict]) -> Dict[int, str]:
-    """uid -> CV group: questions sharing a fact pattern (first 300 normalized chars, >= 2 questions) share a group;
-    every other question is its own group. The empty question (uid 1188) is its own group."""
+    """uid -> CV group. Questions sharing a fact pattern share a group: the plan's rule (the same first 300
+    lowercased, whitespace-collapsed characters) plus near-duplicates it misses (more than half of the smaller
+    question's 8-word shingles shared), merged transitively (union-find). Every other question is its own group;
+    the empty question (uid 1188) is its own group."""
+    uids = [q["uid"] for q in questions]
+    parent = {u: u for u in uids}
+
+    def find(u):
+        while parent[u] != u:
+            parent[u] = parent[parent[u]]
+            u = parent[u]
+        return u
+
+    def union(a, b):
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[max(ra, rb)] = min(ra, rb)
+
     by_key = defaultdict(list)
+    sh = {}
     for q in questions:
         if q["question"].strip():
             by_key[fact_key(q["question"])].append(q["uid"])
-    gm = {q["uid"]: f"u{q['uid']}" for q in questions}
-    for k, uids in by_key.items():
-        if len(uids) > 1:
-            gid = "c" + hashlib.sha1(k.encode()).hexdigest()[:10]
-            for u in uids:
-                gm[u] = gid
+            sh[q["uid"]] = _shingles(q["question"])
+    for us in by_key.values():
+        for u in us[1:]:
+            union(us[0], u)
+    # near-duplicates: compare only questions that share at least one shingle (inverted index)
+    inv = defaultdict(set)
+    for u, s in sh.items():
+        for g in s:
+            inv[g].add(u)
+    for u, s in sh.items():
+        cand = set().union(*(inv[g] for g in s)) - {u} if s else set()
+        for v in cand:
+            if v > u and sh[v]:
+                if len(s & sh[v]) / min(len(s), len(sh[v])) > SHINGLE_OVERLAP:
+                    union(u, v)
+    members = defaultdict(list)
+    for u in uids:
+        members[find(u)].append(u)
+    gm = {}
+    for root, us in members.items():
+        gid = f"u{root}" if len(us) == 1 else "c" + hashlib.sha1(",".join(map(str, sorted(us))).encode()).hexdigest()[:10]
+        for u in us:
+            gm[u] = gid
     return gm
 
 
@@ -86,6 +149,7 @@ class ProbeRun:
     step_rows: List[int]     # activation row of each step's last token
     label: int               # index of A's final letter, -1 if none
     group: str
+    letter_rows: List[int] = field(default_factory=list)   # thinking rows where A wrote an option letter
 
 
 def load_runs(cache_dir: str, act_dir: str, items, questions: Sequence[Dict], tag: str = "main") -> List[ProbeRun]:
@@ -95,16 +159,18 @@ def load_runs(cache_dir: str, act_dir: str, items, questions: Sequence[Dict], ta
     from .agen import load_run
     gm = group_map(questions)
     out = []
+    letters = np.asarray(LETTER_IDS)
     for uid, cond in items:
-        rec, _, _ = load_run(cache_dir, uid, cond)
+        rec, z, _ = load_run(cache_dir, uid, cond)
         ap = act_path(act_dir, uid, cond)
         if not rec["parsed_ok"] or not os.path.exists(ap):
             continue
         n_p, te = int(rec["n_prompt_tokens"]), int(rec["think_end_tok"])
         rows = [n_p + s["tok_end"] - 1 for s in rec["steps"]]
         assert all(n_p <= r < n_p + te for r in rows), (uid, cond)
+        lr = (n_p + np.nonzero(np.isin(z["gen_ids"][:te], letters))[0]).tolist()
         out.append(ProbeRun(f"{tag}/{uid}_{cond}", tag, int(uid), cond, ap, n_p + te, n_p, rows,
-                            LETTERS.index(rec["answer"]) if rec["answer"] in LETTERS else -1, gm[int(uid)]))
+                            LETTERS.index(rec["answer"]) if rec["answer"] in LETTERS else -1, gm[int(uid)], lr))
     return sorted(out, key=lambda r: r.key)
 
 
@@ -194,6 +260,27 @@ class LayerData:
         var = (self.sumsq[idx].sum() - N * mu * mu) / (N - 1)
         return float(mu), float(math.sqrt(max(var, 1e-30)))
 
+    def stats_rows(self, idx: Sequence[int], starts: Sequence[int], per_dim: bool):
+        """Mean and (unbiased) std over rows [start_i, n_i) of runs idx, computed from the loaded activations:
+        per dimension (tensors [d] on the device) or one scalar pair."""
+        import torch
+        s = torch.zeros(self.d, dtype=torch.float64, device=self.X.device)
+        ss = torch.zeros(self.d, dtype=torch.float64, device=self.X.device)
+        N = 0
+        for i, s0 in zip(idx, starts):
+            x = self.X[self.off[i] + s0: self.off[i + 1]].float()
+            s += x.sum(0, dtype=torch.float64)
+            ss += (x * x).sum(0, dtype=torch.float64)
+            N += x.shape[0]
+        if per_dim:
+            mu = s / N
+            var = (ss - N * mu * mu) / (N - 1)
+            return mu.float(), var.clamp_min(1e-12).sqrt().float()
+        Nt = N * self.d
+        mu = float(s.sum() / Nt)
+        var = float((ss.sum() - Nt * mu * mu) / (Nt - 1))
+        return mu, math.sqrt(max(var, 1e-30))
+
 
 # ----------------------------------------------------------------------------- the probe
 def _new_probe(d: int, seed: int, device):
@@ -242,17 +329,59 @@ def attention_shares(a, n_prompt: int, rows: Sequence[int]):
     return torch.exp(lp - logD), torch.exp(a[0] - logD)
 
 
-def _batch_logits(data: LayerData, idx: Sequence[int], ends: Sequence[int], W, b, mu, sd):
-    """Prefix logits z [B, 4] for runs idx truncated to their first `ends` rows (training)."""
+LETTER_IDS = (357, 417, 351, 414, 32, 33, 34, 35)   # " A".." D" and "A".."D" in A's tokenizer (checked in tests)
+
+
+def _pool(run: "ProbeRun", hp: Dict):
+    """The rows the probe pools over: (start, None) for the contiguous rows [start, n) -- 0 for prompt + thinking
+    (RT), n_prompt for the thinking only -- or (n_prompt, rows) for the thinking rows where A wrote an option letter
+    (attend="letters")."""
+    a = hp.get("attend", "all")
+    if a == "all":
+        return 0, None
+    if a == "thinking":
+        return run.n_prompt, None
+    if a == "letters":
+        return run.n_prompt, np.asarray(run.letter_rows, np.int64)
+    raise ValueError(a)
+
+
+def _pool_len(run: "ProbeRun", hp: Dict) -> int:
+    s, idx = _pool(run, hp)
+    return run.n - s if idx is None else len(idx)
+
+
+def _gather(data: LayerData, i: int, run: "ProbeRun", hp: Dict, e: Optional[int] = None):
+    """The first e pooled rows of run i (all if e is None), as a [m, d] view or gather."""
+    import torch
+    s, idx = _pool(run, hp)
+    off = int(data.off[i])
+    if idx is None:
+        return data.X[off + s: off + (run.n if e is None else s + e)]
+    sel = idx if e is None else idx[:e]
+    return data.X[off + torch.as_tensor(sel, dtype=torch.long, device=data.X.device)]
+
+
+def _pool_pos(run: "ProbeRun", hp: Dict, rows) -> np.ndarray:
+    """For each activation row, the index in the pooled sequence of the last pooled row <= it (-1 if none)."""
+    s, idx = _pool(run, hp)
+    rows = np.asarray(rows, np.int64)
+    if idx is None:
+        return np.where(rows >= s, rows - s, -1)
+    return np.searchsorted(idx, rows, side="right") - 1
+
+
+def _batch_logits(data: LayerData, runs, idx: Sequence[int], lens: Sequence[int], W, b, mu, sd, hp: Dict = HP):
+    """Prefix logits z [B, 4] for runs idx, each pooled over the first lens[j] rows of its pooled sequence."""
     import torch
     dev = W.device
     B = len(idx)
-    parts = [data.X[data.off[i]: data.off[i] + e] for i, e in zip(idx, ends)]
-    X = torch.cat(parts, 0)
+    assert min(lens) >= 1
+    X = torch.cat([_gather(data, i, runs[i], hp, e) for i, e in zip(idx, lens)], 0)
     out = ((X.float() - mu) / sd) @ W + b
-    seg = torch.cat([torch.full((e,), j, dtype=torch.long, device=dev) for j, e in enumerate(ends)])
-    pos = torch.cat([torch.arange(e, device=dev) for e in ends])
-    Lmax = int(max(ends))
+    seg = torch.cat([torch.full((n,), j, dtype=torch.long, device=dev) for j, n in enumerate(lens)])
+    pos = torch.cat([torch.arange(n, device=dev) for n in lens])
+    Lmax = int(max(lens))
     A = torch.full((B, Lmax), float("-inf"), device=dev)
     V = torch.zeros((B, Lmax, 4), device=dev)
     A = A.index_put((seg, pos), out[:, 0])
@@ -261,24 +390,45 @@ def _batch_logits(data: LayerData, idx: Sequence[int], ends: Sequence[int], W, b
     return (w[:, :, None] * V).sum(1)
 
 
-def _run_readouts(data: LayerData, runs, i: int, W, b, mu, sd, all_rows: bool = False):
-    """Causal readouts of run i at its step ends (and optionally at every row), plus attention shares."""
+def _run_readouts(data: LayerData, runs, i: int, W, b, mu, sd, hp: Dict = HP, all_rows: bool = False):
+    """Causal readouts of run i at its step ends: logits [k, 4] (0 = uniform where nothing is pooled yet), whether
+    anything was pooled, the attention shares on prompt tokens and on the first pooled token; optionally the readout
+    at every pooled position."""
     import torch
+    run = runs[i]
+    k = len(run.step_rows)
+    j = _pool_pos(run, hp, run.step_rows)
+    ev = j >= 0
     with torch.no_grad():
-        out = _scores(data.rows(i), W, b, mu, sd)
+        x = _gather(data, i, run, hp)
+        dev = data.X.device
+        if x.shape[0] == 0:
+            z0 = torch.zeros((k, 4), dtype=torch.float64, device=dev)
+            zero = torch.zeros(k, dtype=torch.float64, device=dev)
+            return z0, (z0[:0] if all_rows else None), zero, zero, ev
+        out = _scores(x, W, b, mu, sd)
         z = causal_readout(out[:, 0], out[:, 1:])
-        rows = runs[i].step_rows
-        zs = z[torch.as_tensor(rows, device=z.device)]
-        sp, s0 = attention_shares(out[:, 0], runs[i].n_prompt, rows)
-    return zs, (z if all_rows else None), sp, s0
+        jj = torch.as_tensor(np.maximum(j, 0), device=dev)
+        evt = torch.as_tensor(ev, device=dev)
+        zs = torch.where(evt[:, None], z[jj], torch.zeros_like(z[jj]))
+        a = out[:, 0].double()
+        logD = torch.logcumsumexp(a, 0)[jj]
+        s0 = torch.where(evt, torch.exp(a[0] - logD), torch.zeros_like(logD))
+        s, idx = _pool(run, hp)
+        n_pp = run.n_prompt - s if idx is None else 0          # pooled rows that are prompt tokens
+        if n_pp > 0:
+            sp = torch.where(evt, torch.exp(torch.logsumexp(a[:n_pp], 0) - logD), torch.zeros_like(logD))
+        else:
+            sp = torch.zeros_like(logD)
+    return zs, (z if all_rows else None), sp, s0, ev
 
 
-def _val_loss(data, runs, idx, labels, W, b, mu, sd, class_w) -> float:
+def _val_loss(data, runs, idx, labels, W, b, mu, sd, class_w, hp: Dict = HP) -> float:
     """Class-weighted CE of the step-end causal readouts: mean over each run's steps, then weighted mean over runs."""
     import torch
     num = den = 0.0
     for i in idx:
-        zs, _, _, _ = _run_readouts(data, runs, i, W, b, mu, sd)
+        zs, _, _, _, _ = _run_readouts(data, runs, i, W, b, mu, sd, hp)
         y = labels[i]
         ce = -torch.log_softmax(zs, -1)[:, y].mean().item()
         num += class_w[y] * ce
@@ -294,17 +444,69 @@ def balanced_weights(labels: np.ndarray) -> np.ndarray:
     return w
 
 
-def fit(data: LayerData, runs, labels: np.ndarray, train_idx, val_sets: Dict[str, Sequence[int]],
-        hp: Dict = HP, seed: int = 0, log=None) -> Dict[str, Dict]:
-    """Train one probe on runs train_idx (labels >= 0 only) and keep, for each validation set, the state of the epoch
-    with the lowest validation loss. Returns {val name: {loss, epoch, W, b, mu, sd}} plus '_train' info."""
+def _pooled_stats(data: LayerData, runs, idx, hp: Dict, per_dim: bool):
+    """Mean and (unbiased) std over the pooled rows of runs idx (per dimension or one scalar pair)."""
     import torch
-    train_idx = np.asarray([i for i in train_idx if labels[i] >= 0])
+    s = torch.zeros(data.d, dtype=torch.float64, device=data.X.device)
+    ss = torch.zeros_like(s)
+    N = 0
+    for i in idx:
+        x = _gather(data, i, runs[i], hp).float()
+        s += x.sum(0, dtype=torch.float64)
+        ss += (x * x).sum(0, dtype=torch.float64)
+        N += x.shape[0]
+    if per_dim:
+        mu = s / N
+        return mu.float(), ((ss - N * mu * mu) / (N - 1)).clamp_min(1e-12).sqrt().float()
+    Nt = N * data.d
+    mu = float(s.sum() / Nt)
+    return mu, math.sqrt(max(float((ss.sum() - Nt * mu * mu) / (Nt - 1)), 1e-30))
+
+
+def _letter_init(data: LayerData, runs, idx, hp: Dict, mu, sd, margin: float):
+    """Label-free initial attention direction: q0 = margin * u / |u|^2 with u = mean standardized activation at the
+    option-letter tokens minus the mean over all pooled rows (training runs only), so letter tokens start with a
+    logit advantage of about `margin`."""
+    import torch
+    sl = torch.zeros(data.d, dtype=torch.float64, device=data.X.device)
+    sa = torch.zeros_like(sl)
+    nl = na = 0
+    for i in idx:
+        r = runs[i]
+        x = _gather(data, i, r, hp).float()
+        sa += ((x - mu) / sd).sum(0, dtype=torch.float64)
+        na += x.shape[0]
+        if len(r.letter_rows):
+            xl = data.X[int(data.off[i]) + torch.as_tensor(r.letter_rows, device=data.X.device)].float()
+            sl += ((xl - mu) / sd).sum(0, dtype=torch.float64)
+            nl += xl.shape[0]
+    if nl == 0:                                       # no letter tokens in any training run: keep the default init
+        return None
+    u = (sl / nl - sa / max(na, 1)).float()
+    return margin * u / (u @ u).clamp_min(1e-12)
+
+
+def fit(data: LayerData, runs, labels: np.ndarray, train_idx, val_sets: Dict[str, Sequence[int]],
+        hp: Dict = HP, seed: int = 0, log=None, track=None) -> Dict[str, Dict]:
+    """Train one probe on runs train_idx (labels >= 0 and something to pool) and keep, for each validation set, the
+    state of the epoch with the lowest validation loss. Returns {val name: {loss, epoch, W, b, mu, sd, attend}} plus
+    '_train' info."""
+    import torch
+    hp = dict(HP, **hp)
+    train_idx = np.asarray([i for i in train_idx if labels[i] >= 0 and _pool_len(runs[i], hp) > 0])
     val_sets = {k: [i for i in v if labels[i] >= 0] for k, v in val_sets.items()}
-    mu, sd = data.stats(train_idx)
+    if hp["attend"] == "all" and hp["standardize"] == "scalar":
+        mu, sd = data.stats(train_idx)                      # RT: from the per-run sums stored with the activations
+    else:
+        mu, sd = _pooled_stats(data, runs, train_idx, hp, hp["standardize"] == "dim")
     cw = balanced_weights(labels[train_idx])
     cw_t = torch.as_tensor(cw, dtype=torch.float32, device=data.X.device)
     W, b = _new_probe(data.d, seed, data.X.device)
+    if hp.get("init", "default") == "letters":
+        q0 = _letter_init(data, runs, train_idx, hp, mu, sd, hp.get("init_margin", 8.0))
+        if q0 is not None:
+            with torch.no_grad():
+                W[:, 0] = q0
     opt = torch.optim.Adam([W, b], lr=hp["lr"], weight_decay=hp["weight_decay"])
     rng = np.random.default_rng(seed)
     best = {k: dict(loss=math.inf, epoch=-1) for k in val_sets}
@@ -314,8 +516,8 @@ def fit(data: LayerData, runs, labels: np.ndarray, train_idx, val_sets: Dict[str
         tl, tn = 0.0, 0
         for s in range(0, len(perm), hp["batch_size"]):
             bi = perm[s: s + hp["batch_size"]]
-            ends = [int(rng.integers(1, runs[i].n + 1)) for i in bi]       # prefix length U{1..L}
-            z = _batch_logits(data, bi, ends, W, b, mu, sd)
+            lens = [_prefix_end(rng, 0, _pool_len(runs[i], hp), hp["prefix"]) for i in bi]
+            z = _batch_logits(data, runs, bi, lens, W, b, mu, sd, hp)
             y = torch.as_tensor(labels[bi], device=z.device)
             loss = torch.nn.functional.cross_entropy(z, y, weight=cw_t)
             opt.zero_grad()
@@ -323,16 +525,42 @@ def fit(data: LayerData, runs, labels: np.ndarray, train_idx, val_sets: Dict[str
             opt.step()
             tl += loss.item() * len(bi)
             tn += len(bi)
-        vl = {k: _val_loss(data, runs, v, labels, W.detach(), b.detach(), mu, sd, cw) for k, v in val_sets.items()}
+        vl = {k: _val_loss(data, runs, v, labels, W.detach(), b.detach(), mu, sd, cw, hp) for k, v in val_sets.items()}
         hist.append(dict(epoch=ep + 1, train_loss=tl / max(tn, 1), **{f"val_{k}": x for k, x in vl.items()}))
+        state = lambda: dict(W=W.detach().clone().cpu(), b=b.detach().clone().cpu(), mu=_cpu(mu), sd=_cpu(sd),
+                             attend=hp["attend"])
+        if track is not None:                         # diagnostics only: called with this epoch's state
+            track(ep + 1, state())
         for k, x in vl.items():
             if x < best[k]["loss"]:
-                best[k] = dict(loss=x, epoch=ep + 1, W=W.detach().clone().cpu(), b=b.detach().clone().cpu(),
-                               mu=mu, sd=sd)
+                best[k] = dict(loss=x, epoch=ep + 1, **state())
     if log:
         log(f"[probe]   fit seed {seed}: " + ", ".join(f"{k} best {v['loss']:.4f}@{v['epoch']}" for k, v in best.items()))
-    best["_train"] = dict(n_train=len(train_idx), class_w=cw.tolist(), mu=mu, sd=sd, history=hist)
+    best["_train"] = dict(n_train=len(train_idx), class_w=cw.tolist(), mu=_cpu(mu), sd=_cpu(sd), history=hist)
     return best
+
+
+def _prefix_end(rng, s0: int, n: int, mode: str) -> int:
+    """End (exclusive) of a training prefix of the pooled sequence [s0, n). "uniform" is RT's U{1..L} and keeps
+    its exact random-number sequence."""
+    if mode == "uniform":
+        return int(rng.integers(s0 + 1, n + 1))
+    if mode == "full":
+        return n
+    if mode == "mix":
+        return n if rng.random() < 0.5 else int(rng.integers(s0 + 1, n + 1))
+    if mode == "late":
+        L = n - s0
+        return int(rng.integers(s0 + (L + 1) // 2, n + 1)) if L > 1 else n
+    raise ValueError(mode)
+
+
+def _cpu(x):
+    return x.detach().clone().cpu() if hasattr(x, "detach") else x
+
+
+def _dev(x, dev):
+    return x.to(dev) if hasattr(x, "to") else x
 
 
 def _seed(layer: int, a: int, b: int, base: int = HP["seed"], tag: str = "") -> int:
@@ -340,16 +568,27 @@ def _seed(layer: int, a: int, b: int, base: int = HP["seed"], tag: str = "") -> 
 
 
 def predict(data: LayerData, runs, idx, state: Dict, all_rows: bool = False) -> Dict[int, Dict]:
-    """Probabilities at the step ends (and optionally every row) of runs idx from one fitted state."""
+    """Probabilities at the step ends (and optionally at every activation row) of runs idx from one fitted state.
+    `evidence` is False at steps where nothing has been pooled yet (attend="letters" before A's first letter);
+    their probabilities are uniform. Per-row outputs are NaN where nothing has been pooled."""
     import torch
     dev = data.X.device
     W, b = state["W"].to(dev), state["b"].to(dev)
+    mu, sd = _dev(state["mu"], dev), _dev(state["sd"], dev)
+    hp = dict(HP, attend=state.get("attend", "all"))
     out = {}
     for i in idx:
-        zs, z, sp, s0 = _run_readouts(data, runs, i, W, b, state["mu"], state["sd"], all_rows)
-        out[i] = dict(step_p=torch.softmax(zs, -1).cpu().numpy(), share_prompt=sp.cpu().numpy(),
-                      share_pos0=s0.cpu().numpy(),
-                      tok_p=torch.softmax(z, -1).float().cpu().numpy() if all_rows else None)
+        run = runs[i]
+        zs, z, sp, s0, ev = _run_readouts(data, runs, i, W, b, mu, sd, hp, all_rows)
+        tok_p = None
+        if all_rows:
+            tok_p = np.full((run.n, 4), np.nan, np.float32)
+            jt = _pool_pos(run, hp, np.arange(run.n))
+            if len(z):
+                pz = torch.softmax(z, -1).float().cpu().numpy()
+                tok_p[jt >= 0] = pz[jt[jt >= 0]]
+        out[i] = dict(step_p=torch.softmax(zs, -1).cpu().numpy(), evidence=ev, share_prompt=sp.cpu().numpy(),
+                      share_pos0=s0.cpu().numpy(), tok_p=tok_p)
     return out
 
 
@@ -381,7 +620,7 @@ def fit_layer(runs: Sequence[ProbeRun], folds: np.ndarray, layer: int, out_dir: 
             for f, j, k in ((b_, a, "a"), (a, b_, "b")):
                 inner[(f, j)] = dict(val_loss=res[k]["loss"], best_epoch=res[k]["epoch"],
                                      n_train=res["_train"]["n_train"], history=res["_train"]["history"])
-                states[(f, j)] = {kk: res[k][kk] for kk in ("W", "b", "mu", "sd")}
+                states[(f, j)] = {kk: res[k][kk] for kk in ("W", "b", "mu", "sd", "attend")}
                 test[(f, j)] = predict(data, runs, by_fold[f], states[(f, j)], all_rows=False)
     # per-token outputs of each fold's 4-probe ensemble at this layer (for plots), float16
     tok = None
@@ -404,20 +643,41 @@ def fit_layer(runs: Sequence[ProbeRun], folds: np.ndarray, layer: int, out_dir: 
 
 
 # ----------------------------------------------------------------------------- assembly
-def _step_rows(runs, i, probs, layer, fold, prefix="probe"):
+def _step_rows(runs, i, probs, layer, fold, prefix="probe", evidence=None):
+    """Step rows of run i. Where the probe has pooled nothing yet (evidence False), the probabilities are uniform,
+    the top choice is None and the hit is NA; <prefix>_no_evidence flags those steps."""
     r = runs[i]
     rows = []
     for k, p in enumerate(probs):
+        ev = True if evidence is None else bool(evidence[k])
         top = int(np.argmax(p))
         row = dict(uid=r.uid, condition=r.condition, tag=r.tag, step=k,
-                   **{f"{prefix}_p{l}": float(p[c]) for c, l in enumerate(LETTERS)}, **{f"{prefix}_top": LETTERS[top]})
+                   **{f"{prefix}_p{l}": float(p[c]) for c, l in enumerate(LETTERS)},
+                   **{f"{prefix}_top": LETTERS[top] if ev else None})
         row[f"{prefix}_conf"] = float(p[r.label]) if r.label >= 0 else np.nan
-        row[f"{prefix}_hit"] = int(top == r.label) if r.label >= 0 else None
+        row[f"{prefix}_hit"] = int(top == r.label) if (r.label >= 0 and ev) else None
+        row[f"{prefix}_no_evidence"] = int(not ev)
         if layer is not None:
             row[f"{prefix}_layer"] = layer
         row["cv_fold"] = int(fold)
         rows.append(row)
     return rows
+
+
+def select_layers(runs: Sequence[ProbeRun], folds: np.ndarray, out_dir: str, layers: Sequence[int] = LAYERS):
+    """The nested layer choice alone: S(f, l) = mean over j != f of the inner validation loss of probe (f, l, j);
+    l*_f = argmin_l (ties -> the lower layer). Reads only the layer_<l>.pt fit files. Returns (sel, S)."""
+    import torch
+    key_fold = {r.key: int(f) for r, f in zip(runs, folds)}
+    F = sorted(set(folds.tolist()))
+    S = {f: {} for f in F}
+    for l in layers:
+        res = torch.load(os.path.join(out_dir, f"layer_{l}.pt"), weights_only=False)
+        assert res["folds"] == key_fold, f"layer {l} was fit on different folds"
+        for f in F:
+            S[f][l] = float(np.mean([res["inner"][(f, j)]["val_loss"] for j in F if j != f]))
+    sel = {f: min(layers, key=lambda l: (S[f][l], l)) for f in F}
+    return sel, S
 
 
 def assemble(runs: Sequence[ProbeRun], folds: np.ndarray, out_dir: str, layers: Sequence[int] = LAYERS):
@@ -439,7 +699,7 @@ def assemble(runs: Sequence[ProbeRun], folds: np.ndarray, out_dir: str, layers: 
         l = sel[f]
         ps = [res[l]["test"][(f, j)][r.key] for j in F if j != f]
         probs = np.mean([p["step_p"] for p in ps], 0)
-        rows += _step_rows(runs, i, probs, l, f)
+        rows += _step_rows(runs, i, probs, l, f, evidence=ps[0].get("evidence"))
         if res[l]["tok"] is not None:
             tok[r.key] = res[l]["tok"][r.key]
         diag.append(dict(key=r.key, share_prompt_last=float(np.mean([p["share_prompt"][-1] for p in ps])),
@@ -516,7 +776,7 @@ def shuffled_control(runs: Sequence[ProbeRun], folds: np.ndarray, selected_layer
                 preds.append(predict(data, runs, test_idx, res["j"]))
             for i in test_idx:
                 probs = np.mean([p[i]["step_p"] for p in preds], 0)
-                rows += _step_rows(runs, i, probs, l, f, prefix="shuf")
+                rows += _step_rows(runs, i, probs, l, f, prefix="shuf", evidence=preds[0][i].get("evidence"))
         del data
         if device.startswith("cuda"):
             torch.cuda.empty_cache()

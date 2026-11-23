@@ -1,0 +1,73 @@
+# Probe diagnosis rounds on the tuning activations (single-level grouped CV; scripts/dev_probe_diag.py, dev_probe_epochs.py)
+## job 3662446
+[diag] L31 rt                       first 0.272 mid 0.264 last 0.264 all 0.262 | p(final) last 0.252 | val 1.498 epochs [1, 1, 1, 1, 1] | prompt share 0.36 | 15s
+[diag] L31 think                    first 0.237 mid 0.275 last 0.272 all 0.256 | p(final) last 0.249 | val 1.647 epochs [1, 1, 1, 1, 1] | prompt share 0.00 | 8s
+[diag] L31 dim                      first 0.283 mid 0.272 last 0.317 all 0.279 | p(final) last 0.253 | val 1.587 epochs [1, 1, 1, 1, 1] | prompt share 0.42 | 11s
+[diag] L31 think_dim                first 0.280 mid 0.262 last 0.288 all 0.260 | p(final) last 0.262 | val 1.739 epochs [1, 1, 1, 2, 1] | prompt share 0.00 | 8s
+[diag] L31 think_dim_wd0.1          first 0.269 mid 0.259 last 0.283 all 0.258 | p(final) last 0.263 | val 1.729 epochs [1, 1, 1, 2, 1] | prompt share 0.00 | 8s
+[diag] L31 think_dim_lr3e-4_ep20    first 0.256 mid 0.212 last 0.248 all 0.216 | p(final) last 0.245 | val 1.521 epochs [1, 1, 1, 1, 1] | prompt share 0.00 | 16s
+[diag] L47 rt                       first 0.253 mid 0.291 last 0.243 all 0.252 | p(final) last 0.249 | val 1.499 epochs [1, 2, 1, 1, 2] | prompt share 0.41 | 10s
+[diag] L47 think                    first 0.251 mid 0.217 last 0.251 all 0.223 | p(final) last 0.244 | val 1.582 epochs [1, 1, 1, 1, 1] | prompt share 0.00 | 8s
+[diag] L47 dim                      first 0.232 mid 0.194 last 0.229 all 0.208 | p(final) last 0.253 | val 1.773 epochs [1, 2, 1, 1, 2] | prompt share 0.39 | 11s
+[diag] L47 think_dim                first 0.240 mid 0.202 last 0.224 all 0.207 | p(final) last 0.237 | val 1.732 epochs [1, 1, 1, 1, 3] | prompt share 0.00 | 8s
+[diag] L47 think_dim_wd0.1          first 0.261 mid 0.212 last 0.229 all 0.215 | p(final) last 0.239 | val 1.716 epochs [1, 1, 1, 1, 8] | prompt share 0.00 | 8s
+[diag] L47 think_dim_lr3e-4_ep20    first 0.256 mid 0.215 last 0.259 all 0.229 | p(final) last 0.248 | val 1.460 epochs [1, 1, 1, 1, 1] | prompt share 0.00 | 16s
+[diag] L59 rt                       first 0.224 mid 0.157 last 0.187 all 0.173 | p(final) last 0.237 | val 1.516 epochs [1, 1, 1, 1, 1] | prompt share 0.38 | 10s
+[diag] L59 think                    first 0.179 mid 0.175 last 0.213 all 0.185 | p(final) last 0.232 | val 1.627 epochs [1, 1, 1, 3, 1] | prompt share 0.00 | 8s
+[diag] L59 dim                      first 0.192 mid 0.162 last 0.213 all 0.173 | p(final) last 0.231 | val 1.630 epochs [1, 1, 1, 1, 1] | prompt share 0.26 | 11s
+[diag] L59 think_dim                first 0.197 mid 0.152 last 0.187 all 0.166 | p(final) last 0.234 | val 1.797 epochs [1, 1, 1, 1, 1] | prompt share 0.00 | 8s
+[diag] L59 think_dim_wd0.1          first 0.179 mid 0.160 last 0.179 all 0.161 | p(final) last 0.228 | val 1.786 epochs [1, 1, 1, 3, 1] | prompt share 0.00 | 8s
+[diag] L59 think_dim_lr3e-4_ep20    first 0.195 mid 0.175 last 0.219 all 0.188 | p(final) last 0.241 | val 1.547 epochs [1, 1, 1, 1, 1] | prompt share 0.00 | 16s
+[diag] done in 213s
+## job 3662456
+[diag] L31 full_all                 first 0.264 mid 0.264 last 0.269 all 0.255 | p(final) last 0.254 | val 1.693 epochs [2, 1, 1, 1, 1] | prompt share 0.32 | 13s
+[diag] L31 full_think               first 0.251 mid 0.243 last 0.248 all 0.236 | p(final) last 0.243 | val 1.710 epochs [2, 1, 1, 1, 1] | prompt share 0.00 | 9s
+[diag] L31 mix_think                first 0.251 mid 0.217 last 0.251 all 0.231 | p(final) last 0.246 | val 1.771 epochs [2, 3, 1, 1, 1] | prompt share 0.00 | 8s
+[diag] L31 late_think               first 0.235 mid 0.233 last 0.240 all 0.220 | p(final) last 0.245 | val 1.738 epochs [2, 1, 1, 1, 1] | prompt share 0.00 | 8s
+[diag] L31 mix_all                  first 0.251 mid 0.262 last 0.259 all 0.252 | p(final) last 0.252 | val 1.555 epochs [1, 1, 1, 1, 1] | prompt share 0.34 | 11s
+[diag] L47 full_all                 first 0.259 mid 0.249 last 0.229 all 0.252 | p(final) last 0.243 | val 1.524 epochs [1, 1, 1, 1, 1] | prompt share 0.18 | 11s
+[diag] L47 full_think               first 0.232 mid 0.236 last 0.235 all 0.246 | p(final) last 0.239 | val 1.590 epochs [1, 1, 1, 1, 1] | prompt share 0.00 | 8s
+[diag] L47 mix_think                first 0.224 mid 0.223 last 0.219 all 0.226 | p(final) last 0.238 | val 1.581 epochs [1, 1, 1, 1, 1] | prompt share 0.00 | 8s
+[diag] L47 late_think               first 0.235 mid 0.243 last 0.251 all 0.249 | p(final) last 0.238 | val 1.606 epochs [1, 1, 1, 1, 1] | prompt share 0.00 | 8s
+[diag] L47 mix_all                  first 0.259 mid 0.220 last 0.221 all 0.236 | p(final) last 0.242 | val 1.478 epochs [1, 1, 1, 1, 1] | prompt share 0.25 | 11s
+[diag] L59 full_all                 first 0.245 mid 0.194 last 0.213 all 0.209 | p(final) last 0.240 | val 1.596 epochs [1, 1, 1, 1, 1] | prompt share 0.45 | 11s
+[diag] L59 full_think               first 0.237 mid 0.196 last 0.211 all 0.202 | p(final) last 0.232 | val 1.634 epochs [1, 1, 1, 1, 1] | prompt share 0.00 | 9s
+[diag] L59 mix_think                first 0.243 mid 0.199 last 0.216 all 0.206 | p(final) last 0.234 | val 1.645 epochs [1, 1, 1, 1, 1] | prompt share 0.00 | 8s
+[diag] L59 late_think               first 0.235 mid 0.188 last 0.213 all 0.197 | p(final) last 0.230 | val 1.642 epochs [1, 1, 1, 1, 1] | prompt share 0.00 | 8s
+[diag] L59 mix_all                  first 0.213 mid 0.204 last 0.211 all 0.215 | p(final) last 0.239 | val 1.551 epochs [1, 1, 1, 1, 1] | prompt share 0.48 | 11s
+[diag] done in 150s
+## job 3662494
+[diag] L31 letters                  first 0.245 mid 0.419 last 0.853 all 0.493 | p(final) last 0.718 | val 1.163 epochs [2, 7, 6, 8, 9] | prompt share 0.00 | 8s
+[diag] L31 letters_dim              first 0.235 mid 0.366 last 0.747 all 0.443 | p(final) last 0.694 | val 1.293 epochs [7, 1, 6, 7, 8] | prompt share 0.00 | 5s
+[diag] L31 letters_full             first 0.235 mid 0.369 last 0.992 all 0.513 | p(final) last 0.849 | val 1.146 epochs [3, 1, 2, 2, 2] | prompt share 0.00 | 5s
+[diag] L31 init_letters_all         first 0.440 mid 0.510 last 0.840 all 0.579 | p(final) last 0.654 | val 1.054 epochs [10, 10, 9, 9, 4] | prompt share 0.09 | 11s
+[diag] L31 init_letters_think       first 0.192 mid 0.275 last 0.635 all 0.369 | p(final) last 0.486 | val 1.310 epochs [5, 3, 3, 1, 3] | prompt share 0.00 | 9s
+[diag] L47 letters                  first 0.237 mid 0.445 last 0.768 all 0.489 | p(final) last 0.647 | val 1.185 epochs [9, 6, 5, 9, 9] | prompt share 0.00 | 5s
+[diag] L47 letters_dim              first 0.240 mid 0.435 last 0.771 all 0.481 | p(final) last 0.669 | val 1.243 epochs [4, 3, 2, 5, 7] | prompt share 0.00 | 5s
+[diag] L47 letters_full             first 0.245 mid 0.419 last 0.984 all 0.530 | p(final) last 0.888 | val 1.171 epochs [8, 3, 10, 4, 9] | prompt share 0.00 | 5s
+[diag] L47 init_letters_all         first 0.437 mid 0.518 last 0.757 all 0.574 | p(final) last 0.668 | val 0.882 epochs [10, 10, 9, 10, 2] | prompt share 0.14 | 11s
+[diag] L47 init_letters_think       first 0.237 mid 0.531 last 0.955 all 0.582 | p(final) last 0.837 | val 0.997 epochs [6, 7, 7, 8, 5] | prompt share 0.00 | 9s
+[diag] L59 letters                  first 0.224 mid 0.377 last 0.792 all 0.459 | p(final) last 0.644 | val 1.324 epochs [3, 6, 9, 6, 8] | prompt share 0.00 | 5s
+[diag] L59 letters_dim              first 0.221 mid 0.427 last 0.885 all 0.494 | p(final) last 0.775 | val 1.342 epochs [7, 4, 4, 2, 8] | prompt share 0.00 | 5s
+[diag] L59 letters_full             first 0.232 mid 0.369 last 0.952 all 0.476 | p(final) last 0.840 | val 1.320 epochs [1, 2, 2, 4, 2] | prompt share 0.00 | 5s
+[diag] L59 init_letters_all         first 0.541 mid 0.505 last 0.595 all 0.522 | p(final) last 0.520 | val 1.018 epochs [8, 6, 9, 7, 10] | prompt share 0.21 | 11s
+[diag] L59 init_letters_think       first 0.232 mid 0.304 last 0.677 all 0.386 | p(final) last 0.571 | val 1.337 epochs [1, 1, 7, 7, 10] | prompt share 0.00 | 9s
+[diag] done in 125s
+## job 3662500
+[diag] L31 init_letters_all_mix     first 0.525 mid 0.634 last 0.995 all 0.696 | p(final) last 0.910 | val 0.755 epochs [6, 8, 5, 10, 10] | prompt share 0.02 | 13s
+[diag] L31 init_letters_all_full    first 0.349 mid 0.424 last 0.949 all 0.550 | p(final) last 0.767 | val 1.083 epochs [1, 1, 2, 1, 9] | prompt share 0.00 | 11s
+[diag] L31 letters_mix              first 0.248 mid 0.448 last 0.992 all 0.550 | p(final) last 0.908 | val 1.042 epochs [3, 7, 5, 9, 6] | prompt share 0.00 | 5s
+[diag] L47 init_letters_all_mix     first 0.792 mid 0.812 last 0.992 all 0.859 | p(final) last 0.895 | val 0.460 epochs [7, 7, 7, 6, 8] | prompt share 0.04 | 11s
+[diag] L47 init_letters_all_full    first 0.363 mid 0.547 last 0.997 all 0.626 | p(final) last 0.899 | val 0.892 epochs [5, 2, 5, 5, 3] | prompt share 0.00 | 11s
+[diag] L47 letters_mix              first 0.237 mid 0.461 last 0.899 all 0.530 | p(final) last 0.774 | val 1.101 epochs [9, 8, 5, 9, 6] | prompt share 0.00 | 5s
+[diag] L59 init_letters_all_mix     first 0.643 mid 0.709 last 0.997 all 0.765 | p(final) last 0.932 | val 0.609 epochs [4, 9, 7, 5, 8] | prompt share 0.02 | 11s
+[diag] L59 init_letters_all_full    first 0.440 mid 0.558 last 0.992 all 0.634 | p(final) last 0.968 | val 0.942 epochs [10, 3, 3, 10, 4] | prompt share 0.00 | 11s
+[diag] L59 letters_mix              first 0.219 mid 0.419 last 0.963 all 0.507 | p(final) last 0.877 | val 1.198 epochs [3, 3, 5, 10, 10] | prompt share 0.00 | 5s
+[diag] done in 94s
+## job 3662481 (per-epoch, cancelled after the first variants)
+[epochs] L31 rt           epoch:acc_last/train_loss/val_loss  1:0.25/1.38/1.48 2:0.29/1.02/1.86 3:0.23/0.72/2.02 5:0.26/0.47/2.30 8:0.20/0.49/2.22 10:0.22/0.44/2.25 15:0.22/0.37/2.35 20:0.24/0.32/2.34
+[epochs] L31 think        epoch:acc_last/train_loss/val_loss  1:0.24/1.27/1.75 2:0.23/0.77/2.14 3:0.30/0.48/2.26 5:0.26/0.37/2.53 8:0.28/0.22/2.68 10:0.33/0.16/2.76 15:0.32/0.13/2.97 20:0.32/0.10/3.10
+[epochs] L31 full_think   epoch:acc_last/train_loss/val_loss  1:0.24/1.26/1.76 2:0.22/0.72/1.94 3:0.25/0.42/2.31 5:0.26/0.27/2.66 8:0.29/0.19/3.45 10:0.28/0.07/3.32 15:0.27/0.02/3.36 20:0.29/0.01/3.46
+[epochs] L31 mix_all      epoch:acc_last/train_loss/val_loss  1:0.26/1.34/1.56 2:0.25/0.95/1.92 3:0.26/0.69/2.07 5:0.19/0.42/2.48 8:0.18/0.35/2.58 10:0.19/0.32/2.81 15:0.19/0.27/3.12 20:0.19/0.26/3.36
+[epochs] L47 rt           epoch:acc_last/train_loss/val_loss  1:0.25/1.43/1.43 2:0.25/1.16/1.60 3:0.23/0.82/1.93 5:0.26/0.50/1.95 8:0.24/0.40/2.11 10:0.22/0.37/2.24 15:0.22/0.31/2.41 20:0.23/0.33/2.58
+[epochs] L47 think        epoch:acc_last/train_loss/val_loss  1:0.22/1.33/1.61 2:0.21/0.80/1.90 3:0.22/0.49/2.07 5:0.22/0.28/2.16 8:0.26/0.15/2.23 10:0.25/0.10/2.30 15:0.26/0.09/2.64 20:0.27/0.09/2.57

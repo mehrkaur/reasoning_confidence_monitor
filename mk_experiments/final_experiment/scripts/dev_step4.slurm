@@ -4,6 +4,7 @@
 #   forced - B0 resume test + B2: forced answers on the 375 cached tuning traces, then the section 4.4 checks
 #   act    - B3: HF activations of the tuning traces + fidelity vs vLLM (+ negative control) + throughput
 #   probe  - B4/B5: nested cross-fitting on the tuning activations, controls, baselines, validity bins
+#   diag   - B4 diagnosis: probe variants under single-level grouped CV (scripts/dev_probe_diag.py)
 #   sbatch --account=bftu-dtai-gh scripts/dev_step4.slurm            (STAGES="act probe" sbatch ... to run a subset)
 #SBATCH --job-name=step4_dev
 #SBATCH --partition=ghx4-interactive
@@ -28,7 +29,9 @@ for S in ${STAGES:-agen forced act probe}; do
               | grep --line-buffered -v -E "$FILTER" ;;
     forced) python scripts/dev_forced_tuning.py 2>&1 | grep --line-buffered -v -E "$FILTER" ;;
     act)    python scripts/dev_act.py 2>&1 | grep --line-buffered -v -E "$FILTER" ;;
-    probe)  python scripts/dev_probe.py 2>&1 | grep --line-buffered -v -E "$FILTER" ;;
+    probe)  python scripts/dev_probe.py ${PROBE_ARGS:-} 2>&1 | grep --line-buffered -v -E "$FILTER" ;;
+    diag)   python scripts/dev_probe_diag.py ${DIAG_ARGS:-} 2>&1 | grep --line-buffered -v -E "$FILTER" ;;
+    epochs) python scripts/dev_probe_epochs.py ${DIAG_ARGS:-} 2>&1 | grep --line-buffered -v -E "$FILTER" ;;
   esac
   echo "=== stage $S exit ${PIPESTATUS[0]} $(date)"
 done

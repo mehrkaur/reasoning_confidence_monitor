@@ -57,8 +57,9 @@ def main():
         json.dump(summ, open(os.path.join(a.out_dir, "probe_summary.json"), "w"), indent=1, default=str)
         log(json.dumps({k: summ[k] for k in ("selected_layer", "overall")}, default=str))
     elif a.stage == "shuffled":
-        summ = json.load(open(os.path.join(a.out_dir, "probe_summary.json")))
-        sel = {int(f): int(l) for f, l in summ["selected_layer"].items()}
+        # the nested layer choice straight from the fit files, so this stage can run in parallel with `assemble`
+        sel, _ = PR.select_layers(runs, folds, a.out_dir, PR.LAYERS)
+        log(f"[probe_cv] shuffled control on the selected layers {sel}")
         sh = PR.shuffled_control(runs, folds, sel, a.out_dir, log=log)
         sh.to_parquet(os.path.join(a.out_dir, "shuffled_steps.parquet"))
         log(json.dumps(PR.overall_metrics(sh, prefix="shuf"), default=str))

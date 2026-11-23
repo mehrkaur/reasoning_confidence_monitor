@@ -7,6 +7,7 @@
 Pass criteria (plan section 3.5): accuracy in the last bin >= 0.9 and rising with position; shuffled control
 <= 0.35. Writes results/step4_dev/probe_*.{json,csv} and the fold file.
 """
+import argparse
 import json
 import os
 import sys
@@ -34,6 +35,14 @@ def main():
     import torch
     from transformers import AutoTokenizer
     from src import forced
+    from dev_probe_diag import VARIANTS
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--variant", default="rt", help="probe setting from dev_probe_diag.VARIANTS (rt = the plan)")
+    a = ap.parse_args()
+    hp = dict(PR.HP_RT, **VARIANTS[a.variant])
+    out_dir = OUT if a.variant == "rt" else f"{OUT}_{a.variant}"
+    sfx = "" if a.variant == "rt" else f"_{a.variant}"
+    print(f"[dev_probe] variant {a.variant}: {json.dumps(hp)} -> {out_dir}", flush=True)
     t0 = time.time()
     qs = P.load_questions()
     runs, structs, fas = [], [], []
@@ -53,13 +62,14 @@ def main():
     folds = PR.make_folds(runs)
     od = os.path.join(HERE, "results/step4_dev")
     os.makedirs(od, exist_ok=True)
-    PR.save_folds(os.path.join(od, "probe_folds_tuning.csv"), runs, folds)
+    PR.save_folds(os.path.join(od, f"probe_folds_tuning{sfx}.csv"), runs, folds)
     print(f"[dev_probe] {len(runs)} runs, {len({r.group for r in runs})} groups, fold sizes "
           f"{np.bincount(folds).tolist()}", flush=True)
-    steps, summ = PR.nested_cv(runs, folds, OUT, PR.LAYERS, log=lambda x: print(x, flush=True))
+    steps, summ = PR.nested_cv(runs, folds, out_dir, PR.LAYERS, hp=hp, log=lambda x: print(x, flush=True))
+    summ["variant"], summ["hp_used"] = a.variant, hp
     summ["overall"] = PR.overall_metrics(steps)
     print(json.dumps(summ["selected_layer"]), json.dumps(summ["overall"]), flush=True)
-    sh = PR.shuffled_control(runs, folds, summ["selected_layer"], OUT, log=lambda x: print(x, flush=True))
+    sh = PR.shuffled_control(runs, folds, summ["selected_layer"], out_dir, hp=hp, log=lambda x: print(x, flush=True))
     summ["shuffled_overall"] = PR.overall_metrics(sh, prefix="shuf")
     base = PR.baselines(struct, runs, folds)
     keys = ["tag", "uid", "condition", "step"]
@@ -67,13 +77,13 @@ def main():
     df = df.merge(base, on=keys, how="left")
     if fas:
         df = df.merge(pd.concat(fas, ignore_index=True), on=keys, how="left")
-    df.to_parquet(os.path.join(OUT, "probe_steps_tuning.parquet"))
+    df.to_parquet(os.path.join(out_dir, "probe_steps_tuning.parquet"))
     methods = {"probe": "probe_hit", "forced": "fa_hit", "shuffled": "shuf_hit",
                **{f"base_{b}": f"base_{b}_hit" for b in PR.BASELINES}}
     tab = V.accuracy_table(df, methods, n_boot=2000)
-    tab.to_csv(os.path.join(od, "validity_bins_tuning.csv"), index=False)
+    tab.to_csv(os.path.join(od, f"validity_bins_tuning{sfx}.csv"), index=False)
     tabc = V.accuracy_table(df, {"probe": "probe_hit", "forced": "fa_hit"}, by="condition", n_boot=2000)
-    tabc.to_csv(os.path.join(od, "validity_bins_tuning_by_condition.csv"), index=False)
+    tabc.to_csv(os.path.join(od, f"validity_bins_tuning_by_condition{sfx}.csv"), index=False)
     piv = tab.pivot(index="bin", columns="method", values="acc").round(3)
     nn = tab[tab.method == "probe"].set_index("bin")["n"]
     piv.insert(0, "n", nn)
@@ -90,7 +100,7 @@ def main():
                         rising=summ["validity"]["probe_last_bin"] > summ["validity"]["probe_first_bin"],
                         shuffled_le_0_35=summ["validity"]["shuffled_all"] <= 0.35)
     summ["sec_total"] = round(time.time() - t0, 1)
-    json.dump(summ, open(os.path.join(od, "probe_summary_tuning.json"), "w"), indent=1, default=str)
+    json.dump(summ, open(os.path.join(od, f"probe_summary_tuning{sfx}.json"), "w"), indent=1, default=str)
     print(json.dumps({k: summ[k] for k in ("selected_layer", "overall", "shuffled_overall", "validity", "pass",
                                            "attention_share_prompt_last", "attention_share_pos0_last",
                                            "sec_total")}, indent=1, default=str), flush=True)

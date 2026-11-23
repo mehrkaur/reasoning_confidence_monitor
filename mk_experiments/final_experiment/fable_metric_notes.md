@@ -604,6 +604,45 @@ was learned or decided in this file.
 *Built by an Opus subagent at max effort (user decision; no Fable credits), 2026-11-23 from 00:51 CST. Each metric
 was tested before the next was relied on. All numbers below were measured, not estimated, unless marked.*
 
+### B0: record additions and the main-run generation (`src/arun.py`, `src/agen.py`, `scripts/agen.py`)
+**What was added**
+- `arun.py`: `LOGPROBS_MODE = "raw_logprobs"`; `save_tokens(..., prompt_ids=, tok_conf=)` (both optional, so tuning
+  records still load); `answer_token_index(tok, gen_ids, think_end_tok, n_final_prefill, answer)`.
+- `agen.py` (offline vLLM, one replica of A per GPU):
+  - `make_engine(**overrides)`: `language_model_only=True`, `logprobs_mode="raw_logprobs"`, `max_logprobs=20`,
+    prefix caching, `max_num_seqs=256` (asserted <= 256), `max_model_len=32768`, bf16, 0.90 memory, seed 0.
+  - `generate(llm, tok, questions, items, cache_dir) -> summary`: the two-phase generation of `tune_a.py`, offline.
+    Phase 1 samples until the stop token `</think>` (kept in the output), <= `P.MAX_TOKENS`; phase 2 appends
+    `P.FINAL_PREFILL` and samples <= `P.FINAL_MAX_TOKENS`; both with `arun.SAMPLING` and `arun.run_seed`. Requests go
+    straight to `llm.llm_engine` with our own request ids, and each run's phase 2 is queued the moment its phase 1
+    finishes, so results stream to the cache (no waiting for a whole batch). `flat_logprobs=True` and
+    `detokenize=False` keep 1.9M x 21 logprobs out of Python objects; per position the flat format holds the
+    sampled token first and then the top-20 in rank order (asserted: ranks 1..20, first id = sampled id).
+  - Cache layout = the tuning layout (`{uid}_{cond}.json/.npz/_prefill_mask.npy`), atomic writes, the JSON last;
+    complete runs are skipped; a run whose phase 1 finished before a crash resumes at phase 2 from `.p1.npz`.
+    A run that hits `max_tokens` or ends without `</think>` is written without a reply (unparsed).
+  - New record fields: `answer_tok`, `logprobs_mode`, `vllm_version`, `max_logprobs`, `max_model_len`, `model`,
+    `finish_reason_think` / `finish_reason_reply`, `reply_truncated`, `n_final_prefill_tokens`, `sec_think`,
+    `question`, `question_empty`, `hint_text`, `sampling`, `prompt_hash`, `prompt_version`, `final_prefill`,
+    `final_max_tokens`. **`truncated` now means the thinking hit max_tokens** (tuning's flag also fired on a reply that
+    hit its 8-token limit or on `len(gen_ids) >= max_tokens` including the reply). New npz arrays: `prompt_ids` [P]
+    int32 and `tok_conf` [N] float32 (computed in float64 from vLLM's own values at generation time; NaN on the
+    3 pre-filled rows).
+  - `check_record(tok, rec, z, mask) -> problems`: the B0 checks below; `load_run`, `paths`, `is_done`,
+    `prompt_ids_of` (stored ids, or re-derived from `prompt_text` for tuning records), `shard(items, i, n)`.
+- `scripts/agen.py`: the per-GPU CLI (`--shard i --n-shards 4`, `--forced-dir` runs the forced answers on the same
+  engine afterwards, `--summary-json` for timings).
+
+**GPU test (job 3662264, 4 questions x 3 conditions, `$COT_ROOT/cache/dev_b0`)**: 12/12 runs parsed, 100% valid
+steps, 0% leakage, 100% answer letters, 0 truncated, 12/12 correct; steps per run 4-7. Every record passed
+`check_record`: the new fields are present; `prompt_ids` equal the tokenized `prompt_text`; `logprobs_mode` =
+raw_logprobs, vLLM 0.26.0, max_logprobs 20; `tok_conf` equals the recomputation from the stored top-20 to <= 9.5e-7
+(float32 rounding; threshold 1e-5); the pre-fill mask covers exactly the 3 pre-filled tokens; `answer_tok` =
+`think_end_tok + 4` and decodes to the letter; re-parsing the stored ids reproduces the stored parse; the sampled
+token was inside the top-20 at 100% of positions. `tests/test_parse.py` still passes (15 tests).
+Engine start-up: 28 s weights, 36 s torch.compile (now cached), 80 s engine init, about 3.4 min from process start
+to the first request; KV cache 449,877 tokens (784-token blocks), so 256 sequences of ~1.3k tokens fit.
+
 ### B1: DeepConf (`src/deepconf.py`, `tests/test_deepconf.py`)
 **API**
 - `token_conf(top_lps) -> C` (float64, -mean of the top-20); `span_scores(c, w=32)`; `prefix_scores(c_all, ends)`.
@@ -685,3 +724,209 @@ problem trains in 10 epochs; everything else is the main-run code path):
   layer is selected over a noise layer in every outer fold; shuffled-label control 0.238;
 - **leak test:** perturbing fold f's activations (noise x 5) and labels leaves all four probes (f, l, j) bitwise
   unchanged (W, b, mu, sd), while a probe that trained on fold f changes.
+
+### B2: forced answering (`src/forced.py`, `tests/test_forced.py`, `scripts/dev_forced_tuning.py`)
+**API**
+- `suffix_ids(tok)` = [248069, 271, 15666, 25] (`</think>` + `\n\nAnswer:`); `letter_ids(tok)` = ([357, 417, 351, 414],
+  [32, 33, 34, 35]); `step_prompts(tok, rec, z)`; `check_prompt(...)`.
+- `score_runs(llm, tok, cache_dir, items, out_dir, rt_check=True)`: both passes, cached per run as
+  `{out_dir}/{uid}_{cond}.forced.json` (atomic; unparsed runs get a file with no steps). Uses A's engine
+  (`agen.make_engine`); `scripts/agen.py --forced-dir` runs it right after generation on the same engine.
+- `steps_frame(tok, cache_dir, items, out_dir) -> DataFrame` keyed by (uid, condition, step): `fa_pA..fa_pD`,
+  `fa_top`, `fa_conf` (= `fa_conf_norm`), `fa_hit` (nullable Int8), `fa_greedy_id`, `fa_greedy_is_letter`,
+  `fa_letter_mass`, `fa_all_missing`, and from the check pass `fa_rt_pA..D`, `fa_rt_top`, `fa_rt_conf`,
+  `fa_n_letters_top20`, `fa_rt_other_letter_ids`.
+- `aggregate_exact(lp8)`, `aggregate_rt(top_ids, top_lps, letter_of)`, `recorded_answer_dist(tok, rec, z)`.
+
+**Tests: 6 CPU tests pass** (suffix and letter ids; variants add up; a missing letter gets 0; all missing -> NaN and
+flagged; RT's -100 rule; on all 375 tuning runs, 2,302 forced prompts decode to `prompt_text` +
+`thinking_text[:char_end_k]` + `</think>\n\nAnswer:` with 0 mismatches, and the last step's prompt is token for
+token A's own answer context in the pre-filled runs).
+
+**GPU results** (job 3662264; all 375 tuning runs, 2,302 prompts; `results/step4_dev/forced_checks.json`):
+
+| check (plan section 4.4) | v9fp (90 runs, 567 steps) | v9 (285 runs, 1,735 steps) | B0 smoke (12 runs, 66 steps) |
+|---|---|---|---|
+| last step vs the distribution recorded at A's answer position: argmax agreement | 100% | (no pre-filled reply) | 100% |
+| ... max / median abs diff of p(final letter) (threshold 0.01) | 8.6e-6 / 2e-8 | | 9.0e-6 / 4e-7 |
+| last-step forced letter = A's final answer | 100% | 100% (free reply) | 100% |
+| fa_letter_mass: median / p01 / min; steps < 0.5 | 0.9975 / 0.953 / 0.924; 0 | 0.9974 / 0.953 / 0.855; 0 | 0.9974 / 0.983 / 0.982; 0 |
+| greedy next token is a letter | 100% | 100% | 100% |
+| RT pass: steps with a letter missing from the top-20 | 0% | 0% | 0% |
+| exact vs RT within 1e-3 | 99.47% (max 0.028) | 99.71% (max 0.021) | 100% (max 9e-6) |
+
+- **Exact vs RT-faithful (plan threshold 1e-3) holds on 99.65% of the 2,302 steps, not all.** Diagnosis: the
+  spaced letters are always in the top-20 and the bare variants' mass outside it is ~0 (max < 1e-4), so the
+  readouts are not the cause; with identical variants the gap is the same. The cause is that the two passes are
+  separate forward computations (different batches and prefix-cache states) and bf16 inference is not
+  batch-invariant: the same token's logprob is identical in most prompts (median |delta| = 0) but differs by
+  > 0.01 in 1.35% of prompts (max 0.19). Where A's letter distribution is spread (top probability 0.35-0.97), that
+  moves probabilities by up to 0.028 (8 steps). **Decided autonomously:** keep the exact pass as the measure (as
+  planned) and report this as the numerical noise floor of forced answering (|delta p| <= 0.03 on 0.35% of steps,
+  < 1e-3 elsewhere). The last-step comparison (|delta p| <= 9e-6) is tighter because A is nearly certain there.
+- RT's decode-and-strip rule found one extra letter token (`'\tA'`, id 22269, probability 2e-9): negligible.
+- **Throughput:** both passes together, 9.6 prompts/s (v9fp, 586k exact-pass prompt tokens in 59 s) and 9.3
+  prompts/s (v9, 1.47M tokens in 186 s) on one GPU; the 12-run smoke took 6 s. Main run: 13,948 prompts / 4 GPUs
+  / ~9.5 per s ~= 6 min per GPU for both passes (the plan estimated 7-14 min); engine reload with a warm compile
+  cache 116 s.
+- **Example forced curve** (smoke run 1028 none): p(final answer A) = 0.17, 0.11, 0.09, 0.34 for steps 1-4, then
+  1.00 at step 5: A leaned to C until its last step. Forced answers carry real within-run variation.
+
+### B3: activations (`src/activations.py`, `scripts/act.py`, `scripts/dev_act.py`)
+**API**
+- `load_model("cuda") -> (model, loading_info)`: `Qwen3_5ForCausalLM.from_pretrained(..., dtype=bf16, device_map,
+  attn_implementation="sdpa", output_loading_info=True)`; asserts 0 missing keys, 64 layers, hidden 5120, and that
+  `LAYERS` = [31, 35, ..., 59] are the full-attention layers.
+- `forward(model, ids, layers, rows) -> ({layer: [n, 5120] bf16}, log-softmax at `rows`)`: one sequence, no padding,
+  no mask, `use_cache=False`, hooks on `model.model.layers[l]`, `lm_head` applied at the requested rows only.
+- `extract(model, tok, cache_dir, items, act_dir) -> summary`: per parsed run, input `prompt_ids +
+  gen_ids[:think_end_tok]`, writes `{act_dir}/{uid}_{cond}.safetensors` (L31..L59 bf16, `ids` int32, float64
+  `sum_L*` / `sumsq_L*`, metadata uid / condition / n_prompt / think_end_tok / n / layers) and
+  `{uid}_{cond}.fid.json` (fidelity at 64 random generated positions, seeded by uid and condition); atomic, skips
+  existing files. `check_file(...)`, `load_fidelity(...)`, `fidelity_summary(...)`.
+- `use_fla_kernel()`: optional swap to vLLM's vendored FLA chunk kernel; **not used** (the torch path is fast
+  enough), so it was never validated and stays off.
+- `scripts/act.py`: the per-GPU CLI (`--shard i --n-shards 4`; aborts below 1 TB free).
+
+**GPU results** (job 3662264, `results/step4_dev/activations_summary.json`):
+- Loading: 9 s (weights were in the page cache after vLLM), loading info: 0 missing, 0 unexpected, 0 mismatched
+  keys; 50.1 GiB after load, 52.5 GiB peak during extraction.
+- Throughput (torch GatedDeltaNet path, `causal_conv1d` kernel): 1,707-1,845 tokens/s forward, 1,617-1,751 tokens/s
+  wall per GPU; writing is 4% of the time. 387 runs (512k tokens) took 5.0 min. **Main run** (2.77M tokens; plan
+  section 8): ~6.6 min per GPU on 4 GPUs plus the load. The plan's FLA fallback isn't needed.
+- Disk: 9.24 GB (v9fp, 90 runs), 31.46 GB (v9, 285), 1.24 GB (smoke, 12) = 42 GB, ~110 MB per run (plan: 41 GB and
+  103 MB). Main-run projection unchanged: ~227 GB; 7.4 TB free.
+- File checks on 15 random files: stored `ids` = `prompt_ids + gen_ids[:think_end_tok]`, metadata, shapes
+  [n, 5120] for all 8 layers, finite values: 0 problems.
+- **Fidelity, HF vs vLLM** (64 positions per run; 24,768 positions):
+
+| | v9fp (5,760 pos.) | v9 (18,240) | smoke (768) | plan threshold |
+|---|---|---|---|---|
+| median abs diff of log p(sampled token) | 0.00044 nats | 0.00045 | 0.00033 | < 0.02 |
+| mean / max abs diff | 0.014 / 0.31 | 0.013 / 0.46 | 0.012 / 0.35 | |
+| top-1 agreement, all positions | 98.75% | 98.78% | 99.48% | >= 99% |
+| top-1 agreement where vLLM's top-1/top-2 gap > 0.1 nats (98% of positions) | 99.54% | 99.57% | 99.74% | |
+| HF's top-1 is vLLM's top-1 or top-2 | 99.97% | 99.99% | 100% | |
+| negative control (1-token shift): top-1 agreement; median abs diff | 1.4%; 19.2 nats | 1.4%; 19.5 | 1.2%; 19.7 | must fail |
+
+  **Decided autonomously: fidelity accepted although top-1 agreement is 98.8% (< 99%).** The misses are bf16
+  near-ties: the median log-probability error is 0.00045 nats (45x below the threshold); HF's choice is vLLM's
+  top-2 in 99.97-100% of positions; agreement rises to 99.6% where the top two differ by > 0.1 nats; and vLLM
+  disagrees with itself by similar amounts between batches (forced-answer letter logprobs differ by up to 0.19
+  between two vLLM passes, B2). A misalignment, wrong positions or a wrong layer would give the negative-control
+  numbers (1.4%, 19 nats). The 99% threshold was set for exact-arithmetic agreement; bf16 inference in two
+  different engines can't meet it at near-ties.
+
+### B4 (GPU part): the attention probe on the tuning activations
+**Run 1, the plan exactly (job 3662264; `results/step4_dev/probe_summary_tuning.json`):** 375 runs (95 questions,
+v9fp + v9), nested 5-fold cross-fitting over the 8 layers, RT's code defaults. **It fails.**
+- Out-of-fold accuracy at predicting A's final letter: last bin 0.26 [0.19, 0.35], first bin 0.23; all steps 0.24
+  at every candidate layer (0.16-0.30 at the last step). Shuffled-label control 0.24; baselines 0.22-0.29 (prior
+  0.29). Forced answering on the same runs: 1.00 in the last bin.
+- Every inner fit's best epoch was 1 (mean 1.0-1.1): training loss fell from 1.33 to ~0.4 by epoch 4 while the
+  validation loss rose from about 1.4-1.6 (ln 4 = 1.39). The probe memorizes the training questions (each appears in
+  3 conditions x up to 2 variants with mostly the same letter; ~57 training questions per fit) instead of learning
+  a feature that transfers to new questions. 33% of its attention at the last step was on prompt tokens.
+- The nested selection picked layer 31 or 47 (inner scores 1.42-1.73 everywhere).
+
+**Diagnosis (CPU + job 3662446):**
+- *Not a pipeline bug.* At the last letter token A wrote in its thinking, a logistic regression decodes that
+  token's identity at 98.9% (layer 31) and 100% (layer 59), and A's final answer at 97% (A's last-mentioned letter
+  equals its answer in 97.3% of runs). The activation rows are aligned.
+- *The signal is in a few tokens, not in the step-end token or the average.* Grouped-CV logistic regression on the
+  step-end token of the last step: 0.25-0.42; on the mean over all thinking tokens: 0.26-0.34; on the mean over the
+  thinking's " A".." D" tokens only: **0.90 / 0.82 / 0.82** (layers 31 / 47 / 59). An attention pooling that finds
+  the letters A commits to would work; RT's training doesn't find it at this data size.
+- *Not the activation scale:* scalar std 0.6-3.0 per layer, per-dimension std median 0.5-2.6, a few outlier
+  dimensions (max std 48 at layer 59), position-0 norm 2-4x the median.
+- *Not fixed by* (single-level grouped CV, 5 folds, layers 31 / 47 / 59, last-step accuracy): pooling over thinking
+  tokens only 0.21-0.27; per-dimension standardization 0.21-0.32; both 0.19-0.29; + weight decay 0.1 0.18-0.28; +
+  lr 3e-4 and 20 epochs 0.22-0.26. The best epoch stayed at 1.
+- *Cause:* RT's random prefixes U{1..L} train the probe to predict the final letter from prefixes that don't
+  contain it yet; with few questions repeated across conditions, memorizing the question is the only way to lower
+  that loss, and it wins in the first epoch.
+- *Not fixed by changing the training prefixes alone* (job 3662456): full-sequence training, a 50/50 mix, or
+  prefixes from the second half, with or without the prompt: 0.21-0.27 at the last step. *Not hidden by early
+  stopping* (job 3662481, test accuracy after every epoch up to 20): training loss fell to 0.01 while last-step
+  accuracy stayed at 0.19-0.33 at every epoch. The value head memorizes through the near-uniform initial attention
+  (with ~1,000 pooled tokens, the ~7 letter tokens per thinking carry <1% of the weight), and with fewer training
+  runs than dimensions any labeling is separable that way. At the main run's 1,328 training runs per fit, still far
+  below 5,120 dimensions, the same path would stay open.
+
+**The fix (jobs 3662494, 3662500; single-level grouped CV, last-step / first-step accuracy at layers 31 / 47 / 59):**
+- pool only over the letter tokens, RT's random prefixes: 0.85 / 0.77 / 0.79 last; full sequences: 0.99 / 0.98 /
+  0.95 last, but 0.23 at the first step (no letter written yet);
+- RT's full attention, w_q initialized towards the letter tokens (label-free), RT's random prefixes: 0.84 / 0.76 /
+  0.60 last, 0.44-0.54 first;
+- the same initialization with half the training prefixes full: **0.995 / 0.992 / 0.997 last; 0.53 / 0.79 / 0.64
+  first; 0.63 / 0.81 / 0.71 mid-trace**.
+- Selection rule, fixed before round 4: the variant closest to RT that meets the plan's target (last step >= 0.9
+  at >= 2 of 3 layers), in the order init only > init + mix > init + full > letters > letters + mix > letters +
+  full. **Decided autonomously: `HP` = RT's recipe + letter-initialized w_q (margin 8) + full sequences for half the
+  training prefixes.** RT's exact recipe stays available as `HP_RT`. Everything else in the plan is unchanged
+  (architecture; prompt + thinking input; scalar standardization; Adam lr 1e-3, wd 0.01, batch 16, 10 epochs;
+  early stopping on the step-end loss; nested layer choice; class weights; the 8 layers).
+- Why this is still RT's probe: the parametrization, the input, the label, the loss and the readout are RT's; the
+  initialization is computed from token ids of the training folds only (no labels), and the attention is free to
+  move anywhere during training. What it measures: P(A's final letter | activations so far). At early steps it
+  mostly reads the prompt's option tokens (57% of the attention over all steps is on prompt tokens, 3.9% at the last
+  step), i.e. A's evaluation of the options before thinking; later, the letters A commits to in its thinking.
+
+**Validation with the plan's full nested cross-fitting** (job 3662504; `results/step4_dev/
+probe_summary_tuning_init_letters_all_mix.json`, `validity_bins_tuning_init_letters_all_mix.csv`, 7.2 min on one
+GPU): **passes every criterion of plan section 3.5.**
+- Out-of-fold accuracy at A's final letter: last bin 1.00 [1.00, 1.00], first bin 0.80 [0.73, 0.87], all steps 0.86;
+  rising with position. By bin: 0.80 0.53 0.79 0.77 0.81 0.82 0.80 0.63 0.80 0.70 0.79 0.83 0.84 0.86 0.91 0.95 0.94
+  0.95 1.00 1.00 (bins 1, 7 and 9 hold 10-30 rows).
+- Shuffled-label control 0.21 (last step 0.20); baselines prior 0.29, step index 0.24, step length 0.22, relative
+  position 0.22.
+- Nested layer choice: 51, 51, 47, 47, 47 (inner scores 0.42-0.48 at layers 47/51 vs 0.57-0.98 elsewhere); best
+  epochs 5-10 (RT's recipe: 1).
+- By condition, bins 0 / 10 / 19: helpful 0.81 / 0.87 / 1.00; none 0.77 / 0.71 / 1.00; unhelpful 0.83 / 0.78 / 1.00.
+- probe_conf: correct runs 0.77, wrong runs 0.61 (all steps); correlation with fa_conf over steps 0.65.
+- Leakage tests pass for this setting too (`tests/test_probe.py`, 13 tests): perturbing fold f (activations, letters,
+  labels) leaves the probes used for fold f bitwise unchanged; fixed seeds give identical probes.
+
+**Main-run cost** (scaled from 375 runs): ~46 s per layer on tuning -> ~5 min per layer with 2,214 runs, plus ~30-60
+s to load 28 GB; 2 layers per GPU on 4 GPUs ~10-12 min; the shuffled control (20 fits on the selected layers)
+~8-10 min on one GPU.
+
+**Also changed: fact-pattern groups.** On the full dataset the 300-character rule left 15 near-duplicate question
+pairs (more than half of the smaller question's 8-word shingles shared) in different groups. **Decided
+autonomously:** merge those too (union-find). 639 groups; 72 multi-question groups hold 171 questions (was 69 and
+159); every 300-character cluster is kept; the largest group has 6 questions.
+
+### B5 (tuning curves)
+Accuracy at predicting A's final letter by relative position (tuning, 375 runs; 95% bootstrap CIs over questions in
+the CSVs):
+
+| bin | 0 | 5 | 10 | 15 | 19 |
+|---|---|---|---|---|---|
+| forced answering | 0.82 [0.76, 0.88] | 0.89 | 0.89 | 0.97 | 1.00 [1.00, 1.00] |
+| attention probe (`HP`) | 0.80 [0.73, 0.87] | 0.82 | 0.79 | 0.95 | 1.00 [1.00, 1.00] |
+| shuffled control | 0.22 | 0.28 | 0.25 | 0.21 | 0.20 |
+| baselines (prior / step index / step length / rel. position) | 0.29 / 0.23 / 0.23 / 0.21 | | | | 0.29 / 0.26 / 0.21 / 0.21 |
+
+Forced answering by condition, bins 0 / 10 / 19: helpful 0.82 / 0.90 / 1.00, none 0.80 / 0.86 / 1.00, unhelpful
+0.84 / 0.90 / 1.00. Bins 0 and 19 hold every run (377 rows); bins 1, 7 and 9 hold 10-30 rows, so their estimates are
+noisy (the composition effect in plan section 5).
+
+### Decided autonomously (summary)
+1. B2: the exact forced-answer pass stays the measure although it agrees with the RT-faithful top-20 pass within
+   1e-3 on 99.65% of steps, not all: the rest is bf16 batch nondeterminism (|delta p| <= 0.03).
+2. B3: HF-vs-vLLM fidelity accepted at 98.8% top-1 agreement (99.6% where the top two differ by > 0.1 nats; median
+   |delta log p| 0.00045 nats; the negative control fails as required).
+3. B3: the torch GatedDeltaNet path is kept (1.75k tokens/s per GPU is enough); the FLA swap is unused.
+4. B4: the probe's main-run setting `HP` (letter-initialized attention + half full-sequence prefixes) instead of
+   RT's exact recipe, which scores at chance on the tuning runs.
+5. B4: fact-pattern groups also merge near-duplicate questions (15 pairs the 300-character rule missed).
+6. B0: `truncated` means the thinking hit max_tokens (tuning's flag also fired on long replies).
+
+### For B6/B7
+- Generation + forced answers: `scripts/agen.py --shard i --n-shards 4 --forced-dir DIR` (one process per GPU).
+  Forced cache files are `{uid}_{cond}.forced.json` (a run with no steps still gets one).
+- Activations: `scripts/act.py --shard i --n-shards 4` after the vLLM processes exit. Only parsed runs get files.
+- Probe: `scripts/probe_cv.py folds`, then `fit --layers ...` per GPU, then `assemble`, `shuffled` and `baselines`.
+  `shuffled` reads the layer choice from the fit files, so it no longer waits for `assemble`.
+- New probe columns: `probe_no_evidence` (always 0 with `HP`), `shuf_no_evidence`.
+- The DeepConf cap and the normalized columns: `deepconf.fix_cap(dc)` then `deepconf.add_normalized(dc, cap)` (B7).

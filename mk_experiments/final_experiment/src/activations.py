@@ -117,6 +117,8 @@ def fidelity(lsm_pos, lsm_neg, gen_idx: np.ndarray, z: Dict[str, np.ndarray]) ->
     tids = torch.as_tensor(z["top_ids"][gen_idx].astype(np.int64), device=lsm_pos.device)
     slp = z["sampled_lp"][gen_idx].astype(np.float64)
     tlp = z["top_lps"][gen_idx].astype(np.float64)
+    gap = tlp[:, 0] - tlp[:, 1]                  # vLLM's top-1 minus top-2 logprob: near-ties can flip in bf16
+    clear = gap > 0.1
     res = {}
     for name, L in (("pos", lsm_pos), ("neg", lsm_neg)):
         top1 = L.argmax(-1).cpu().numpy()
@@ -124,7 +126,10 @@ def fidelity(lsm_pos, lsm_neg, gen_idx: np.ndarray, z: Dict[str, np.ndarray]) ->
         lp_t = L.gather(1, tids).double().cpu().numpy()
         d_s = np.abs(lp_s - slp)
         d_t = np.abs(lp_t - tlp)
-        res[name] = dict(top1_agree=float(np.mean(top1 == z["top_ids"][gen_idx, 0])),
+        agree = top1 == z["top_ids"][gen_idx, 0]
+        res[name] = dict(top1_agree=float(np.mean(agree)), n_clear=int(clear.sum()),
+                         top1_agree_clear=float(np.mean(agree[clear])) if clear.any() else float("nan"),
+                         top1_in_vllm_top2=float(np.mean(agree | (top1 == z["top_ids"][gen_idx, 1]))),
                          med_abs_dlp=float(np.median(d_s)), mean_abs_dlp=float(np.mean(d_s)),
                          max_abs_dlp=float(np.max(d_s)), mean_abs_dlp_top20=float(np.mean(d_t)))
     return res
@@ -207,7 +212,10 @@ def fidelity_summary(fids: List[Dict]) -> Dict:
     """Pooled fidelity over runs (weighted by positions)."""
     w = np.array([f["n_fid"] for f in fids], float)
     agg = lambda k: float(np.sum(w * np.array([f[k] for f in fids])) / w.sum())
-    return dict(fid_runs=len(fids), fid_positions=int(w.sum()),
+    wc = np.array([f["pos_n_clear"] for f in fids], float)
+    clear = float(np.nansum(wc * np.array([f["pos_top1_agree_clear"] for f in fids])) / max(wc.sum(), 1))
+    return dict(fid_runs=len(fids), fid_positions=int(w.sum()), fid_top1_agree_clear_gap01=clear,
+                fid_clear_positions=int(wc.sum()), fid_top1_in_vllm_top2=agg("pos_top1_in_vllm_top2"),
                 fid_top1_agree=agg("pos_top1_agree"), fid_med_abs_dlp_median_of_runs=float(np.median(
                     [f["pos_med_abs_dlp"] for f in fids])), fid_mean_abs_dlp=agg("pos_mean_abs_dlp"),
                 fid_max_abs_dlp=float(max(f["pos_max_abs_dlp"] for f in fids)),

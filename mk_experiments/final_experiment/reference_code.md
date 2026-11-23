@@ -180,7 +180,8 @@ Setup in `experiment_gpu.py`:
 - Training:
   - each training sample is cut to a random prefix length between 1 and the full length;
   - activations are standardized with **one scalar mean and std** per layer from the training set;
-  - AdamW, weight decay 0.01, batch size 16, 5–10 epochs; the paper reports learning rates of 1e-3 or 5e-3.
+  - `torch.optim.Adam` with L2 weight decay 0.01 (not AdamW: `run_probing.py:436`), batch size 16, 5–10 epochs; the
+    paper reports learning rates of 1e-3 or 5e-3 (its Appendix B: wd 1e-3, batch 64).
 - Evaluation: the attention is computed causally with a cumulative sum over the prefix, so every token position gets
   the prediction from the prefix up to it. Values are then read at step boundaries.
 - The earlier pilots' logistic-regression correctness probe is not used in the final experiment.

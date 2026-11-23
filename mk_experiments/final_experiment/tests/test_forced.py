@@ -28,6 +28,8 @@ def test_suffix_and_letter_ids(tok):
     assert F.suffix_ids(tok) == [248069, 271, 15666, 25]
     sp, bare = F.letter_ids(tok)
     assert sp == [357, 417, 351, 414] and bare == [32, 33, 34, 35]
+    from src import probe as PR
+    assert PR.LETTER_IDS == tuple(sp + bare)          # the probe's letter tokens are the same ids
 
 
 def test_aggregate_variants_add_up():
