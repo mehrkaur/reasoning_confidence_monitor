@@ -132,3 +132,30 @@ Inconsistencies and things to watch:
 - **Dataset defect seen:** uid 543 has options B/C split in the wrong place (B ends "…deny adversely affected"; C
   starts "persons the equal protection of the laws unsuccessful because…"). A heuristic count was too noisy to
   report. Raised at check-in 1; questions are used as published.
+
+## 2026-11-22 23:35 · Check-in 1 approved by the user
+- Approved: v9fp, `reasoning_effort=medium`, `max_tokens=16384`, final-reply pre-fill `\n\nAnswer:` (≤ 8
+  tokens), and hint placement after the options as a `Hint:` paragraph. Frozen in `src/prompts.py`
+  (PROMPT_VERSION v9fp), with an assert that it equals `scripts/variants.py` v9fp.
+- **User asked: does the final-reply pre-fill change the answer?** Paired test (`scripts/test_final_prefill.py`,
+  server job 3661798, ~10 min). For each prompt-only v9 run (60 questions × 3 conditions = 180), A's own tokens
+  through `</think>` were kept, `\n\nAnswer:` was appended, and A sampled the letter with the same seed. Results
+  (`results/tuning/final_prefill_test.txt`):
+  - pre-filled letter = natural-reply letter in **180/180** (60/60 in every condition);
+  - P(natural letter) at the pre-filled position: min 0.9993, median 1.0000;
+  - accuracy 82.8% both ways;
+  - thinking ended by stating a letter in 162/180, all consistent.
+  - The v9 vs v9fp tuning runs could not answer this: only 4/90 had identical thinking, because vLLM batching makes
+    sampling diverge even with the same seed. So reproducing a run depends on its batch, not just its seed. This
+    doesn't matter here: A's runs are generated once and cached.
+- Server cancelled after the test.
+- Extraction tests (`tests/test_parse.py`, **15 pass**): 14 synthetic edge cases, plus a test re-parsing all 735
+  cached tuning runs. It checks that spans decode exactly, steps lie inside the thinking and don't overlap, and fp
+  runs have no leak and a letter. Stored parses are compared only for variants cached after the inline-marker change.
+  v1–v5 were cached before it; e.g. v4 uid 53 now correctly gets its inline steps.
+- **notes_for_paper.md:**
+  - filled the blanks for seed scheme, effort, max_tokens, system prompt, user-turn layout, pre-fill, final-reply
+    pre-fill and hint placement;
+  - added Appendix A, on everything tuned and considered (user request);
+  - corrected the segmentation statement: steps come from the pre-fill only.
+- Next: step 4, the Fable metric plan (check-in 2).

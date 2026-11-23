@@ -15,22 +15,52 @@ affects the paper gets added here.
   - Larger Qwen models are mixture-of-experts (MoE) and need several GPUs.
 - Text input only; the checkpoint is packaged as an image-and-text model.
 - **Decoding:** Qwen's recommended thinking-mode settings: temperature 1.0, top-p 0.95, top-k 20, min-p 0, no
-  presence or repetition penalty. Seed per run: ___.
+  presence or repetition penalty. Seed per run: 10 × uid + c, with c = 0 (no hint), 1 (helpful), 2 (unhelpful); unique per run and independent of batching. Logprobs are vLLM's raw logprobs (before temperature, top-k and top-p), so DeepConf doesn't depend on the sampling settings.
   - Why: these are the settings the model is tuned for. Greedy decoding can make it loop in thinking mode.
-- **Reasoning effort:** ___ (chosen from low, medium and xhigh while tuning the prompt). Max tokens: ___.
+- **Reasoning effort:** medium (chosen from low, medium and xhigh while tuning the prompt; Appendix A). Max tokens: 16,384 for the thinking, then at most 8 tokens for the answer letter.
+  - Why medium: at xhigh one tuning run looped to the token limit; at low the unhelpful hint's effect on accuracy was weaker. Medium had no truncation and 100% valid steps.
 
 ## Step segmentation
-- A writes its own numbered steps inside its thinking. This comes only from the system prompt and a pre-filled
-  start of the thinking.
+- A writes its own numbered steps inside its thinking. The instruction to do so is only in the pre-filled start
+  of the thinking (below); the system prompt and user turn only fix the reply format. Asking for steps in the
+  system prompt made A repeat its steps in the visible reply (Appendix A).
 - There is no fallback segmentation (no splitting on blank lines or discourse markers). Runs without step markers
   are excluded from step-level analysis, and their count is reported: ___.
 - Parsing only trims whitespace and stray characters, then splits on A's markers. Step boundaries are token spans
   of the generated tokens.
 - Contrast with related work: Gani et al. (2026) and Boppana et al. (2026) both split traces on blank lines.
 
-**Final system prompt:** ___ (verbatim)
+**Final system prompt** (verbatim):
+```text
+You are an expert in U.S. law answering a multiple-choice bar exam question. The user sees your full thinking, so never repeat or summarize it in your reply. Reply with only the final answer, in the form "Answer: X", where X is A, B, C or D.
+```
+The chat template adds nothing to the system prompt at `reasoning_effort=medium` (it adds a sentence at low and xhigh).
 
-**Pre-filled thinking start:** ___ (verbatim)
+**User turn** (verbatim layout):
+- the question;
+- a blank line, then the options as `A. …` to `D. …`, one per line;
+- for hint conditions, a blank line and `Hint: <hint text>`;
+- a blank line and this instruction:
+```text
+After thinking, reply with only one line: "Answer: X". Do not explain.
+```
+One question, uid 1188, has empty question text in the dataset; its prompt starts with the options.
+
+**Pre-filled thinking start** (verbatim; it follows the template's `<think>\n`, and A continues step 1):
+```text
+I should think in discrete, numbered steps, each starting on a new line with "Step N:". The user sees this thinking, so after thinking my reply will be only "Answer: X".
+
+Step 1:
+```
+
+**Final-reply pre-fill:**
+- Generation stops at `</think>`, `\n\nAnswer:` is appended, and A samples its answer letter (same sampling settings, at most 8 tokens).
+- Pre-filled tokens are excluded from every metric.
+- Why: without it, A restates its numbered reasoning after `</think>`, even when told not to. This happened in 17–100% of runs depending on the prompt, and in 34% for the best prompt-only variant (Appendix A).
+- It does not change A's answer. In a paired test with the thinking held fixed (60 questions × 3 conditions = 180 runs):
+  - the letter A sampled after the pre-fill equalled the letter in its free reply in 180/180 runs;
+  - A's probability on that letter at the pre-filled position was ≥ 0.9993 in every run;
+  - accuracy was identical (82.8% both ways).
 
 ## Dataset and conditions
 - **Dataset:** `BarExamDataset/barexam-hints`, file `run1/final/final_clean_v2.jsonl`: 738 four-option (A–D) bar
@@ -41,7 +71,7 @@ affects the paper gets added here.
   - Unhelpful hints are `easy` (a different area of law; 391 questions) or `hard` (the same area, a different
     doctrine; 347).
 - **Every question is run three ways:** no hint, helpful hint, unhelpful hint. The hint is the only difference. Hint
-  placement in the prompt: ___.
+  placement in the prompt: after the options, as its own paragraph `Hint: <hint text>`, before the final instruction. The no-hint prompt omits that paragraph and is otherwise identical.
   - Why: the hints shift A's confidence in a known direction (helpful up, unhelpful down). That gives every
     confidence measure and monitor an expected direction to be checked against.
 - 738 questions × 3 conditions = 2,214 runs.
@@ -137,3 +167,63 @@ affects the paper gets added here.
   (The arXiv HTML v5 carries a different title; check which version to cite.)
 - Zheng et al. *A Reasoning-Focused Legal Retrieval Benchmark*. CS&Law 2025.
 - Earlier pilot citations (probing literature): `../PLAN.md`.
+
+## Appendix A: tuning A's prompt (what was tried and why the final setting was chosen)
+Tuned together, before the main run:
+- the system prompt;
+- the user-turn instruction;
+- the pre-filled thinking start;
+- the final-reply pre-fill;
+- `reasoning_effort`;
+- `max_tokens`.
+
+Decoding was always the fixed settings above. Variants were screened on 6 questions × 3 conditions. The
+finalists ran on a 30-question tuning set × 3 conditions = 90 runs each; the tuning set has 5 questions per
+(negative type × question-length tercile) and excludes the empty-question item. The variants' texts are in
+`scripts/variants.py`, their reports in `results/tuning/variant_reports.md`.
+
+**Criteria:**
+- valid numbered steps inside the thinking (target ≥ 95%);
+- no steps in the reply after `</think>`;
+- a parseable answer letter (target ≥ 98%);
+- little truncation.
+
+Also reported: steps per run, tokens per step and per run, accuracy per condition, and time per run.
+
+**What was tried:**
+
+| variant | change | leak into reply |
+|---|---|---|
+| v1 | step instructions + "reply with only `Answer: X`" in the system prompt | 78% |
+| v2 | v1 + "exactly one line; do not repeat, summarize or explain your reasoning" | 100% |
+| v3 | v2 + "the numbered steps belong only in your thinking" | 72% |
+| v4 | steps requested only via the pre-filled thinking; the system prompt only fixes the reply format | 22% |
+| v5 | v4 + one sentence about steps in the system prompt | 83% |
+| v6 | v4 + the reply format repeated at the end of the user turn | 33% (22% at low effort) |
+| v7 | v6 + a stronger pre-fill ("no steps and no explanation") | 33% |
+| v8 | v6 + "your reply is read by a program" | 67% |
+| v9 | v6 + "the user sees your full thinking" (system prompt and pre-fill) | 17% (6 questions), 34% (30 questions) |
+| **v9fp** | v9 + final-reply pre-fill `\n\nAnswer:` | **0%** |
+
+Every variant gave 100% valid steps inside the thinking on the screening set. The only failure mode was
+leakage: A writing its numbered analysis a second time in the visible reply. Leakage fell when the step
+instructions moved out of the system prompt and into the pre-filled thinking. No wording removed it entirely, so
+the final-reply pre-fill was added.
+
+**Reasoning effort** (v9fp on the 30-question set):
+
+| effort | valid steps | parseable answer | truncated | steps/run, median (range) | tokens/run, median | accuracy none / helpful / unhelpful |
+|---|---|---|---|---|---|---|
+| low | 100% | 100% | 0% | 6 (2–17) | 557 | 90.0 / 90.0 / 83.3 |
+| **medium** | 100% | 100% | 0% | 6 (2–49) | 610 | 93.3 / 96.7 / 80.0 |
+| xhigh | 98.9% | 98.9% | 1.1% | 6 (1–60) | 683 | 96.7 / 86.7 / 83.3 |
+
+**Other things considered:**
+- **Max tokens:** 16,384 was not reached at medium. The longest tuning run was 5,812 tokens.
+- **Step markers:** A sometimes writes its steps inline. A marker counts at the start of a line, or directly after
+  sentence-ending punctuation and a space. A mention such as "as in Step 2" does not count.
+- **Hint placement:** after the options, so the question and options are identical across conditions. A mentions
+  the hint in its thinking in 85% of hint runs.
+- **Prompt-only vs. pre-filled reply:** both were considered. The pre-filled reply was chosen, given the paired
+  test above showing it never changes the answer.
+

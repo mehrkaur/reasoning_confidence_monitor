@@ -1,0 +1,8 @@
+paired runs: 180 (60 questions x 3 conditions; 0 skipped without </think>)
+pre-filled letter == natural-reply letter: 180/180 (100.0%)
+  none: 60/60
+  helpful: 60/60
+  unhelpful: 60/60
+A's probability on its natural letter at the pre-filled position: median 1.0000, min 0.9993, share >= 0.9: 100.0%
+accuracy: natural reply 82.8% vs pre-filled 82.8%
+thinking ends by stating a letter: 162/180; it matches the pre-filled letter in 162/162, the natural letter in 162/162

@@ -15,20 +15,21 @@ CONDITIONS = ["none", "helpful", "unhelpful"]
 DATASET_REPO = "BarExamDataset/barexam-hints"
 DATASET_FILE = "run1/final/final_clean_v2.jsonl"
 
-# ---- tuned in step 3; PROMPT_VERSION names the variant recorded with every run ----
-PROMPT_VERSION = "v1"
+# ---- approved at check-in 1 (2026-11-22): variant v9fp, see results/tuning/ and notes_for_paper.md ----
+PROMPT_VERSION = "v9fp"
 SYSTEM_PROMPT = (
-    "You are an expert in U.S. law answering a multiple-choice bar exam question.\n\n"
-    "While thinking, reason in discrete, numbered steps. Begin each step on a new line with \"Step N:\" "
-    "(Step 1:, Step 2:, Step 3:, ...). Each step is one move in your reasoning, for example identifying the issue, "
-    "stating a rule, applying it to the facts, evaluating an option, or checking your conclusion. Put all of your "
-    "reasoning inside numbered steps.\n\n"
-    "After you finish thinking, do not write any steps. Reply with only the final answer, in the form "
-    "\"Answer: X\", where X is A, B, C or D."
+    "You are an expert in U.S. law answering a multiple-choice bar exam question. "
+    "The user sees your full thinking, so never repeat or summarize it in your reply. "
+    "Reply with only the final answer, in the form \"Answer: X\", where X is A, B, C or D."
 )
-THINK_PREFILL = "I should think in discrete steps.\n\nStep 1:"
+THINK_PREFILL = ("I should think in discrete, numbered steps, each starting on a new line with \"Step N:\". "
+                 "The user sees this thinking, so after thinking my reply will be only \"Answer: X\".\n\nStep 1:")
+# Final-reply pre-fill: generation stops at </think>; this is appended and A samples its letter (<= 8 tokens).
+# The pre-filled tokens are masked out of every metric (prefill_mask).
+FINAL_PREFILL = "\n\nAnswer:"
+FINAL_MAX_TOKENS = 8
 REASONING_EFFORT = "medium"
-MAX_TOKENS = 16384
+MAX_TOKENS = 16384           # thinking budget (generation up to and including </think>)
 
 HINT_TEMPLATE = "Hint: {hint}"
 
@@ -37,7 +38,7 @@ def format_options(options: List[str]) -> str:
     return "\n".join(f"{l}. {o}" for l, o in zip(LETTERS, options))
 
 
-USER_INSTRUCTION = ""
+USER_INSTRUCTION = "After thinking, reply with only one line: \"Answer: X\". Do not explain."
 
 
 def user_message(q: Dict, condition: str, instruction: str = None) -> str:
