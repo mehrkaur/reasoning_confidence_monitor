@@ -139,7 +139,8 @@ Step 1:
 - Likert: (r − 1) / 4. The probe and forced-answer scores are already probabilities.
 - DeepConf: (x − log 20) / (cap − log 20), clamped to [0, 1]. Its minimum is log 20 ≈ 3.0, at uniform top-20
   probabilities.
-  - cap = the 99th percentile of step-level values across all runs, fixed before analysis: cap = ___.
+  - cap = the 99th percentile of the step-level DeepConf mean (`dc_mean`) across all parsed steps of the main run,
+    fixed before analysis. One cap is used for all seven DeepConf variants, so they share one scale: cap = ___.
   - **DeepConf is unbounded above, so its normalized value depends on the cap.** State this in the paper.
   - Not used: Gani et al.'s clamp(x/8), which was set for top-5 confidence. With k = 20 it would never fall below
     0.37 and would pile confident steps up at 1.

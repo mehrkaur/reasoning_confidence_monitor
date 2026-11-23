@@ -232,3 +232,35 @@ Inconsistencies and things to watch:
   - forced answering with A's own `</think>\n\nAnswer:` suffix and exact letter logprobs;
   - record additions: `prompt_ids`, `tok_conf`, `answer_tok`, logprobs-mode metadata.
 - One user decision: a single DeepConf cap vs a cap per variant. **CHECK-IN 2 sent; waiting.**
+
+## 2026-11-23 00:50 · Check-in 2 approved
+- The user approved the plan ("mostly yes") and chose a **single DeepConf cap**: the p99 of the step-level
+  `dc_mean`, applied to all 7 variants.
+- **New user request:** rerun the strength ranking with the monitors **thinking**, and see whether the ordering
+  relative to A then works out. This applies to the ranking only; the judges stay no-thinking per CLAUDE.md.
+- The metric build (B0–B5) is delegated to an Opus subagent at max effort, with self-checks, using
+  `ghx4-interactive`. My monitor work uses `ghx4`, so we don't compete for the single interactive slot. I commit
+  for both, so there are no concurrent git operations.
+
+## 2026-11-23 01:25 · Paused: the user's usage limit was reached
+- **Mistral-Small-4 loads now.** The fixes are in `src/monitors.py`:
+  - Mistral native format (`config_format/load_format="mistral"` + consolidated weights, downloaded);
+  - `moe_backend="triton"`;
+  - `fuse_allreduce_rms=False`. This last one is added for the judge/no-thinking runs; its effect is not yet tested.
+- **Thinking ranking** (`scripts/rank_monitors_thinking.py`, job 3662157): Mistral-Small-4 **78.9% [75.9, 81.8]**,
+  99.6% parsed, median 2,220 tokens. gpt-oss-20b and gpt-oss-120b were running at the pause, then
+  ministral-14b. Their results land in `results/ranking_thinking/` by themselves.
+- Still to do for Mistral-Small-4: the judge format check and the no-thinking ranking (`MONITORS=mistral-small-4`
+  with `scripts/monitor_dev.slurm`).
+- **The metric builder subagent (Opus, max effort) was stopped at the pause.** It had started B0: `src/arun.py`
+  gained `prompt_ids`/`tok_conf` storage, `LOGPROBS_MODE` and `answer_token_index`. Its other files may be partial:
+  check `git status` and `fable_metric_notes.md` "Build notes", and resume B0–B5 per the plan.
+- `src/judge_stage.py` (the main-run judge stage) is written but untested.
+- **Queued:** main job 3662130 (ghx4, 4 GPUs, 6 h; Slurm estimated a start around 13:25) and retry job 3662131.
+  The job only runs after `$COT_ROOT/READY_full` exists. Without it, it waits 30 min, exits, and the retry queues.
+  `scripts/main_job.sh` is still a placeholder.
+- **Next:**
+  1. Resume B0–B5.
+  2. B6: the notebook, `main_job.sh` and the smoke test on interactive.
+  3. Create READY_full.
+  4. Fill the ranking blank in notes_for_paper.

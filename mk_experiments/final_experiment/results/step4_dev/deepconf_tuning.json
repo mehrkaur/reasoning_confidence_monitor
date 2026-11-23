@@ -1,0 +1,188 @@
+{
+ "v9fp_medium_16384": {
+  "cap": 13.344539680362274,
+  "k": 20,
+  "window": 32,
+  "ln_k": 2.995732273553991,
+  "variants": {
+   "dc_mean": {
+    "p99": 13.344539680362274,
+    "share_clipped_hi": 0.010582010582010581,
+    "share_clipped_lo": 0.0
+   },
+   "dc_bottom10": {
+    "p99": 12.575770774249031,
+    "share_clipped_hi": 0.005291005291005291,
+    "share_clipped_lo": 0.0
+   },
+   "dc_lowest": {
+    "p99": 12.526634121170785,
+    "share_clipped_hi": 0.005291005291005291,
+    "share_clipped_lo": 0.0
+   },
+   "dc_tail": {
+    "p99": 13.888240539969617,
+    "share_clipped_hi": 0.019400352733686066,
+    "share_clipped_lo": 0.0
+   },
+   "dc_cum_mean": {
+    "p99": 11.95768889963617,
+    "share_clipped_hi": 0.0,
+    "share_clipped_lo": 0.0
+   },
+   "dc_cum_bottom10": {
+    "p99": 11.11308007268606,
+    "share_clipped_hi": 0.0,
+    "share_clipped_lo": 0.0
+   },
+   "dc_cum_lowest": {
+    "p99": 11.087927507844197,
+    "share_clipped_hi": 0.0,
+    "share_clipped_lo": 0.0
+   }
+  },
+  "fallback_share_step_w": 0.13227513227513227,
+  "fallback_share_cum_w": 0.03350970017636684,
+  "fallback_share_step_2048": 1.0,
+  "fallback_share_cum_2048": 0.9347442680776014,
+  "n_steps": 567,
+  "n_empty_content_steps": 0,
+  "sec": 0.7,
+  "marker_tok_steps2plus": {
+   "count": 477.0,
+   "mean": 4.10482180293501,
+   "std": 0.30664527262149727,
+   "min": 4.0,
+   "25%": 4.0,
+   "50%": 4.0,
+   "75%": 4.0,
+   "max": 5.0
+  },
+  "min_dc_mean": 5.960779858655719,
+  "norm_ranges": {
+   "dc_mean_norm": [
+    0.28651104118055953,
+    1.0
+   ],
+   "dc_bottom10_norm": [
+    0.2803380528866447,
+    1.0
+   ],
+   "dc_lowest_norm": [
+    0.2583098664108402,
+    1.0
+   ],
+   "dc_tail_norm": [
+    0.28651104118055953,
+    1.0
+   ],
+   "dc_cum_mean_norm": [
+    0.3172118695065387,
+    0.893862590951318
+   ],
+   "dc_cum_bottom10_norm": [
+    0.2924137714472988,
+    0.9227102198770781
+   ],
+   "dc_cum_lowest_norm": [
+    0.2583098664108375,
+    0.9227102198770781
+   ]
+  },
+  "corr_mean_lowest": 0.8050692409507353,
+  "corr_mean_cum_lowest": 0.29414346688016874
+ },
+ "v9_medium_16384": {
+  "cap": 13.414329289214745,
+  "k": 20,
+  "window": 32,
+  "ln_k": 2.995732273553991,
+  "variants": {
+   "dc_mean": {
+    "p99": 13.414329289214745,
+    "share_clipped_hi": 0.01037463976945245,
+    "share_clipped_lo": 0.0
+   },
+   "dc_bottom10": {
+    "p99": 13.06600604245228,
+    "share_clipped_hi": 0.005187319884726225,
+    "share_clipped_lo": 0.0
+   },
+   "dc_lowest": {
+    "p99": 12.934344148254104,
+    "share_clipped_hi": 0.005187319884726225,
+    "share_clipped_lo": 0.0
+   },
+   "dc_tail": {
+    "p99": 14.396647511453333,
+    "share_clipped_hi": 0.03112391930835735,
+    "share_clipped_lo": 0.0
+   },
+   "dc_cum_mean": {
+    "p99": 12.075105603705929,
+    "share_clipped_hi": 0.0,
+    "share_clipped_lo": 0.0
+   },
+   "dc_cum_bottom10": {
+    "p99": 10.9793167206841,
+    "share_clipped_hi": 0.0,
+    "share_clipped_lo": 0.0
+   },
+   "dc_cum_lowest": {
+    "p99": 10.87599715749881,
+    "share_clipped_hi": 0.0,
+    "share_clipped_lo": 0.0
+   }
+  },
+  "fallback_share_step_w": 0.1239193083573487,
+  "fallback_share_cum_w": 0.0345821325648415,
+  "fallback_share_step_2048": 0.9948126801152738,
+  "fallback_share_cum_2048": 0.98328530259366,
+  "n_steps": 1735,
+  "n_empty_content_steps": 0,
+  "sec": 2.0,
+  "marker_tok_steps2plus": {
+   "count": 1450.0,
+   "mean": 4.050344827586207,
+   "std": 0.2187309334468255,
+   "min": 4.0,
+   "25%": 4.0,
+   "50%": 4.0,
+   "75%": 4.0,
+   "max": 5.0
+  },
+  "min_dc_mean": 4.83664717855198,
+  "norm_ranges": {
+   "dc_mean_norm": [
+    0.17669508689421526,
+    1.0
+   ],
+   "dc_bottom10_norm": [
+    0.17188791730022737,
+    1.0
+   ],
+   "dc_lowest_norm": [
+    0.16094874642340667,
+    1.0
+   ],
+   "dc_tail_norm": [
+    0.17669508689421526,
+    1.0
+   ],
+   "dc_cum_mean_norm": [
+    0.17669508689421526,
+    0.9492399852370331
+   ],
+   "dc_cum_bottom10_norm": [
+    0.17579476587574694,
+    0.9708496110477278
+   ],
+   "dc_cum_lowest_norm": [
+    0.16094874642340684,
+    0.9708496110477278
+   ]
+  },
+  "corr_mean_lowest": 0.7883367208329151,
+  "corr_mean_cum_lowest": 0.3773393954125174
+ }
+}

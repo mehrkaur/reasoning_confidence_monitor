@@ -13,6 +13,8 @@ from . import parse
 TOPK = 20
 COND_INDEX = {"none": 0, "helpful": 1, "unhelpful": 2}
 SAMPLING = dict(temperature=1.0, top_p=0.95, top_k=20, min_p=0.0, presence_penalty=0.0, repetition_penalty=1.0)
+# vLLM logprobs mode for every recorded logprob: the model's raw distribution, before temperature / top-k / top-p.
+LOGPROBS_MODE = "raw_logprobs"
 
 
 def run_seed(uid: int, condition: str, base: int = 0) -> int:
@@ -41,12 +43,32 @@ def topk_from_dicts(top_dicts, sampled_ids):
     return ids, lps, in_top
 
 
-def save_tokens(path: str, gen_ids, sampled_lp, top_ids, top_lps):
+def save_tokens(path: str, gen_ids, sampled_lp, top_ids, top_lps, prompt_ids=None, tok_conf=None):
+    """Token arrays of one run (npz, written atomically). Main-run records also store `prompt_ids` [P] int32 (the
+    exact prompt token ids sent to vLLM) and `tok_conf` [N] float32 (DeepConf token confidence computed from vLLM's
+    returned logprobs at generation time; NaN on pre-filled rows). Tuning records have neither."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp.npz"
+    extra = {}
+    if prompt_ids is not None:
+        extra["prompt_ids"] = np.asarray(prompt_ids, np.int32)
+    if tok_conf is not None:
+        extra["tok_conf"] = np.asarray(tok_conf, np.float32)
     np.savez_compressed(tmp, gen_ids=np.asarray(gen_ids, np.int32), sampled_lp=np.asarray(sampled_lp, np.float32),
-                        top_ids=top_ids, top_lps=top_lps)
+                        top_ids=top_ids, top_lps=top_lps, **extra)
     os.replace(tmp, path)
+
+
+def answer_token_index(tok, gen_ids, think_end_tok, n_final_prefill: int, answer):
+    """Index (into gen_ids) of the token carrying A's answer letter: the first generated token after `</think>` and
+    the final-reply pre-fill (normally think_end_tok + 1 + 3). Returns None when there is no answer letter, or when
+    that token doesn't decode to the parsed letter (then the letter came from a later token; reported, not guessed)."""
+    if answer is None or think_end_tok is None:
+        return None
+    i = int(think_end_tok) + 1 + int(n_final_prefill)
+    if i >= len(gen_ids):
+        return None
+    return i if tok.decode([int(gen_ids[i])]).strip() == answer else None
 
 
 def load_tokens(path: str) -> Dict[str, np.ndarray]:

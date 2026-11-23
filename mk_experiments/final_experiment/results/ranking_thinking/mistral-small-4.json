@@ -1,0 +1,19 @@
+{
+ "monitor": "mistral-small-4",
+ "model": "mistralai/Mistral-Small-4-119B-2603",
+ "thinking": "native (high)",
+ "n": 738,
+ "accuracy": 0.7886178861788617,
+ "ci95": [
+  0.7588075880758808,
+  0.8184281842818428
+ ],
+ "parsed": 0.9959349593495935,
+ "truncated": 0.0,
+ "tokens_median": 2220.5,
+ "accuracy_parsed_only": 0.7918367346938775,
+ "load_sec": 173.4,
+ "gen_sec": 424.2,
+ "max_tokens": 16384,
+ "temperature": 0.0
+}

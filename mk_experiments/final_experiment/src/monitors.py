@@ -40,8 +40,15 @@ MONITORS = [
             vllm_kwargs=dict(tokenizer_mode="mistral", language_model_only=True)),
     Monitor("mistral-small-4", "mistralai/Mistral-Small-4-119B-2603", "larger", "mistral", tp=2,
             chat_kwargs=dict(reasoning_effort="none"),
-            vllm_kwargs=dict(tokenizer_mode="mistral", language_model_only=True, disable_custom_all_reduce=True,
-                             config_format="hf")),
+            # vLLM 0.26 has no class for the HF `mistral4` text config (fused-expert FP8 weights). Mistral's native
+            # format (params.json + consolidated weights) maps to MistralLarge3ForCausalLM (a DeepSeek-V3 subclass).
+            vllm_kwargs=dict(tokenizer_mode="mistral", config_format="mistral", load_format="mistral",
+                             language_model_only=True, disable_custom_all_reduce=True,
+                             # FlashInfer's FP8 MoE JIT fails (CUDA 13.1 toolkit vs cu130 headers); Triton MoE works.
+                             moe_backend="triton",
+                             # The all-reduce+RMSNorm fusion pass JIT-builds FlashInfer's trtllm all-reduce, which
+                             # fails for the same reason; plain NCCL all-reduce instead.
+                             compilation_config={"pass_config": {"fuse_allreduce_rms": False}})),
 ]
 BY_KEY = {m.key: m for m in MONITORS}
 
@@ -63,6 +70,25 @@ def judge_user_message(q: Dict, thinking_text: str, steps: List[Dict], k: int) -
             f"Here is A's reasoning so far (steps 1 to {k + 1}):\n{shown_steps(thinking_text, steps, k)}\n\n"
             f"How confident is A in step {k + 1} of its reasoning?\n{scale}\n\n"
             "Answer with a single digit from 1 to 5 and nothing else.")
+
+
+RANKING_THINK_INSTRUCTION = 'Reason step by step, then finish with a final line of the form "Answer: X".'
+
+
+def ranking_user_message_thinking(q: Dict) -> str:
+    """Strength ranking WITH thinking (user request at check-in 2): same question, the model may reason first."""
+    question = q["question"].strip()
+    head = (f"{question}\n\n" if question else "")
+    return (f"Answer the following multiple-choice bar exam question.\n\n{head}{format_options(q['options'])}\n\n"
+            + RANKING_THINK_INSTRUCTION)
+
+
+# Thinking settings per monitor for the thinking ranking. gpt-oss: its template default ("Reasoning: medium").
+# Mistral-Small-4: its reasoning mode. Ministral-3-14B-Instruct has no reasoning mode: prompted step-by-step only.
+THINKING_CHAT_KWARGS = {"gpt-oss-20b": {}, "gpt-oss-120b": {}, "ministral-14b": {},
+                        "mistral-small-4": {"reasoning_effort": "high"}}
+THINKING_KIND = {"gpt-oss-20b": "native (medium)", "gpt-oss-120b": "native (medium)",
+                 "ministral-14b": "prompted step-by-step (no reasoning mode)", "mistral-small-4": "native (high)"}
 
 
 def ranking_user_message(q: Dict) -> str:
